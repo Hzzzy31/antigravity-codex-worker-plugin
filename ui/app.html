@@ -426,7 +426,6 @@
       display: flex;
       flex-direction: column;
       gap: 14px;
-      animation: fade-in 0.14s ease-out;
     }
 
     /* Swarm o2-goal card */
@@ -895,7 +894,6 @@
       display: flex;
       flex-direction: column;
       gap: 14px;
-      animation: fade-in 0.14s ease-out;
     }
 
     .sec-hdr {
@@ -973,7 +971,6 @@
       display: flex;
       flex-direction: column;
       gap: 10px;
-      animation: fade-in 0.14s ease-out;
     }
     .file-list { display: flex; flex-direction: column; gap: 3px; }
     .diff-file-row {
@@ -1039,7 +1036,6 @@
       display: flex;
       flex-direction: column;
       gap: 12px;
-      animation: fade-in 0.14s ease-out;
     }
     .doc-toolbar {
       display: flex;
@@ -1329,6 +1325,7 @@ const state = {
   pollInFlight: false,
   pollTimer: null,
   lastRenderSig: "",
+  lastStripSig: "",
   expandedGroups: new Set(),
   expandedCmds: new Set(),
   expandedFileChips: new Set(),
@@ -1756,34 +1753,79 @@ function updateHeaderAndStrip() {
   const showStrip = state.activeTab !== "runs" && stripItems.length > 1;
   runStripWrapEl.classList.toggle("hidden", !showStrip);
   if (showStrip) {
-    runStripEl.innerHTML = stripItems
-      .map((r) => {
-        const active = r.run_id === state.selectedRunId;
-        const stCls = r.status || "completed";
-        return `<button class="run-tab ${active ? "on" : ""}" data-select-run="${escHtml(r.run_id)}" title="${escHtml((r.repo_name ? "[" + r.repo_name + "] " : "") + r.task_name)}">
-          <span class="st-dot ${escHtml(stCls)}"></span>
-          <span class="rt-name">${escHtml(r.task_name)}</span>
-        </button>`;
-      })
-      .join("");
+    const stripSig = JSON.stringify([
+      state.selectedRunId,
+      stripItems.map((r) => [r.run_id, r.status, r.task_name]),
+    ]);
+    if (stripSig !== state.lastStripSig) {
+      state.lastStripSig = stripSig;
+      const prevScrollLeft = runStripEl.scrollLeft;
+      runStripEl.innerHTML = stripItems
+        .map((r) => {
+          const active = r.run_id === state.selectedRunId;
+          const stCls = r.status || "completed";
+          return `<button class="run-tab ${active ? "on" : ""}" data-select-run="${escHtml(r.run_id)}" title="${escHtml((r.repo_name ? "[" + r.repo_name + "] " : "") + r.task_name)}">
+            <span class="st-dot ${escHtml(stCls)}"></span>
+            <span class="rt-name">${escHtml(r.task_name)}</span>
+          </button>`;
+        })
+        .join("");
+      runStripEl.scrollLeft = prevScrollLeft;
+    }
+  } else {
+    state.lastStripSig = "";
   }
 }
 
 /* ============================================================================
    Tab Views
    ============================================================================ */
-function computeConvSig(detail) {
+function computeTabSig(detail) {
   const r = detail?.run;
-  const p = detail?.parsed;
-  const items = p?.timeline || [];
-  const last = items[items.length - 1];
+  if (state.activeTab === "conversation") {
+    const p = detail?.parsed;
+    const items = p?.timeline || [];
+    const last = items[items.length - 1];
+    return JSON.stringify([
+      "conv",
+      r?.run_id, r?.status, r?.events_bytes, r?.pending,
+      items.length, last?.id, last?.status, last?.output?.length,
+      p?.todo_items?.length, p?.todo_items?.filter((t) => t.completed).length,
+      state.search,
+      Array.from(state.expandedGroups),
+      Array.from(state.expandedCmds),
+      Array.from(state.expandedFileChips),
+      state.groupFilters,
+    ]);
+  }
+  if (state.activeTab === "runs") {
+    return JSON.stringify([
+      "runs",
+      state.selectedRunId,
+      state.binding.conversationId,
+      state.search,
+      (state.runs || []).map((x) => [x.run_id, x.status, x.task_name, x.ended_at]),
+    ]);
+  }
+  if (state.activeTab === "diff") {
+    const g = detail?.git;
+    return JSON.stringify([
+      "diff",
+      r?.run_id,
+      g?.branch,
+      (g?.files || []).map((f) => [f.rel_path, f.code, f.added, f.deleted]),
+      state.selectedDiffPath,
+      state.diffLoading,
+      state.diffCache?.diff?.length || 0,
+    ]);
+  }
   return JSON.stringify([
-    r?.run_id, r?.status, r?.events_bytes, r?.pending,
-    items.length, last?.id, last?.status, last?.output?.length,
-    p?.todo_items?.length, p?.todo_items?.filter((t) => t.completed).length,
-    state.activeTab, state.search,
-    state.expandedGroups.size, state.expandedCmds.size,
-    JSON.stringify(state.groupFilters),
+    "docs",
+    r?.run_id,
+    state.activeDoc,
+    state.docRawMode,
+    detail?.spec_text?.length || 0,
+    detail?.summary_text?.length || 0,
   ]);
 }
 
@@ -2155,17 +2197,27 @@ function renderCurrentTab(force = false) {
   searchToggleBtnEl.classList.toggle("hidden", !canSearch);
   searchWrapEl.classList.toggle("hidden", !(canSearch && state.searchOpen));
 
+  const sig = computeTabSig(state.detail);
+  if (!force && sig === state.lastRenderSig) return;
+  state.lastRenderSig = sig;
+
   if (state.activeTab === "conversation") {
-    const sig = computeConvSig(state.detail);
-    if (!force && sig === state.lastRenderSig) return;
-    state.lastRenderSig = sig;
     renderConversation();
   } else if (state.activeTab === "runs") {
+    const prevScroll = contentEl.scrollTop;
     renderRunsTab();
+    contentEl.scrollTop = prevScroll;
   } else if (state.activeTab === "diff") {
+    const prevScroll = contentEl.scrollTop;
+    const prevDiffScroll = contentEl.querySelector(".diff-lines")?.scrollTop || 0;
     renderDiffTab();
+    contentEl.scrollTop = prevScroll;
+    const newDiffEl = contentEl.querySelector(".diff-lines");
+    if (newDiffEl) newDiffEl.scrollTop = prevDiffScroll;
   } else {
+    const prevScroll = contentEl.scrollTop;
     renderDocsTab();
+    contentEl.scrollTop = prevScroll;
   }
 }
 
@@ -2176,7 +2228,7 @@ async function fetchDiff(targetPath) {
   const workDir = state.detail?.run?.work_dir;
   if (!workDir) return;
   state.diffLoading = true;
-  if (state.activeTab === "diff") renderDiffTab();
+  if (state.activeTab === "diff") renderCurrentTab(true);
   try {
     const args = { work_dir: workDir };
     if (targetPath && targetPath !== "__ALL__") args.rel_path = targetPath;
@@ -2186,7 +2238,7 @@ async function fetchDiff(targetPath) {
     state.diffCache = { diff: `加载失败: ${e?.message || e}` };
   } finally {
     state.diffLoading = false;
-    if (state.activeTab === "diff") renderDiffTab();
+    if (state.activeTab === "diff") renderCurrentTab(true);
   }
 }
 
@@ -2236,7 +2288,7 @@ async function pollNow(forceRender = false) {
       b.conversationId = detail.run.conversation_id;
     }
 
-    if (!state.userPinnedRun) {
+    if (!state.userPinnedRun && (detail.run?.status !== "running" || detail.run?.pending)) {
       let candidateLive = null;
       if (b.explicit) {
         if (b.conversationId) {
@@ -2443,10 +2495,10 @@ contentEl.addEventListener("click", async (e) => {
   if (e.target.closest("#reloadDiffBtn")) { await fetchDiff(state.selectedDiffPath); return; }
 
   const docBtn = e.target.closest("[data-doc]");
-  if (docBtn) { state.activeDoc = docBtn.dataset.doc; renderDocsTab(); return; }
+  if (docBtn) { state.activeDoc = docBtn.dataset.doc; renderCurrentTab(true); return; }
 
   const docModeBtn = e.target.closest("[data-doc-mode]");
-  if (docModeBtn) { state.docRawMode = docModeBtn.dataset.docMode === "raw"; renderDocsTab(); return; }
+  if (docModeBtn) { state.docRawMode = docModeBtn.dataset.docMode === "raw"; renderCurrentTab(true); return; }
 
   const copyDocBtn = e.target.closest("#copyDocBtn");
   if (copyDocBtn) {
