@@ -26,7 +26,11 @@ APP_MIME = "text/html;profile=mcp-app"
 DEFAULT_REGISTRY = os.path.expanduser(
     "~/.gemini/antigravity/plugin_data/codex-worker/runs.json"
 )
+BRAIN_DIR = os.path.expanduser("~/.gemini/antigravity/brain")
 CODEX_CONFIG = os.path.expanduser("~/.codex/config.toml")
+UUID_RE = re.compile(
+    r"/brain/([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})/"
+)
 
 SHELL_WRAPPER_RE = re.compile(
     r"^(?:/(?:usr/)?bin/(?:zsh|bash|sh)|zsh|bash|sh)\s+-[a-zA-Z]*c\s+(.*)$",
@@ -117,6 +121,105 @@ def read_text_capped(path: str, max_bytes: int = 40_000) -> tuple[str, bool]:
         return text, size > max_bytes
     except OSError:
         return "", False
+
+
+def infer_conversation_id_from_path(path: str) -> str:
+    if not path:
+        return ""
+    m = UUID_RE.search(path.replace("\\", "/"))
+    return m.group(1) if m else ""
+
+
+def infer_jsonl_status(events_file: str, mtime: float) -> str:
+    """Detect running / completed / failed / stopped from JSONL tail + mtime."""
+    if not events_file or not os.path.isfile(events_file):
+        return "running"
+    try:
+        size = os.path.getsize(events_file)
+        with open(events_file, "rb") as f:
+            if size > 4096:
+                f.seek(size - 4096)
+            tail = f.read().decode("utf-8", errors="replace")
+        if '"type":"turn.completed"' in tail or '"type": "turn.completed"' in tail:
+            return "completed"
+        if '"type":"turn.failed"' in tail or '"type": "turn.failed"' in tail:
+            return "failed"
+    except OSError:
+        pass
+    if time.time() - mtime < 180:
+        return "running"
+    return "stopped"
+
+
+def scan_brain_scratch_tasks() -> list[dict[str, Any]]:
+    """Discover remote/SSH Codex runs streamed to ~/.gemini/antigravity/brain/<conv>/scratch/*-events.jsonl."""
+    if not os.path.isdir(BRAIN_DIR):
+        return []
+    out: list[dict[str, Any]] = []
+    try:
+        conv_entries = list(os.scandir(BRAIN_DIR))
+    except OSError:
+        return []
+
+    for conv_ent in conv_entries:
+        if not conv_ent.is_dir():
+            continue
+        scratch_dir = os.path.join(conv_ent.path, "scratch")
+        if not os.path.isdir(scratch_dir):
+            continue
+        try:
+            files = list(os.scandir(scratch_dir))
+        except OSError:
+            continue
+
+        file_names = {f.name: f.path for f in files if f.is_file()}
+        for f in files:
+            if not f.is_file() or not f.name.endswith("-events.jsonl"):
+                continue
+            stem = f.name[: -len("-events.jsonl")]
+            try:
+                st = f.stat()
+                mtime = st.st_mtime
+                btime = getattr(st, "st_birthtime", st.st_ctime)
+            except OSError:
+                mtime = time.time()
+                btime = mtime
+
+            # Match sibling summary/spec (exact stem or prefix like 006a-*-summary.md)
+            summary_path = file_names.get(f"{stem}-summary.md", "")
+            task_name = stem
+            if not summary_path:
+                prefix = f"{stem}-"
+                for fn, fp in file_names.items():
+                    if fn.startswith(prefix) and fn.endswith("-summary.md"):
+                        summary_path = fp
+                        task_name = fn[: -len("-summary.md")]
+                        break
+            spec_path = file_names.get(f"{stem}-spec.md", "") or file_names.get(f"{task_name}-spec.md", "")
+            status = infer_jsonl_status(f.path, mtime)
+            out.append(
+                {
+                    "run_id": f"scratch:{conv_ent.name}::{stem}",
+                    "task_name": task_name,
+                    "work_dir": scratch_dir,
+                    "spec_file": spec_path,
+                    "summary_file": summary_path,
+                    "events_file": f.path,
+                    "model": "",
+                    "effort": "",
+                    "tier": "",
+                    "sandbox": "remote",
+                    "conversation_id": conv_ent.name,
+                    "resume_last": "-rework-" in task_name,
+                    "pid": 0,
+                    "status": status,
+                    "started_at": btime,
+                    "ended_at": None if status == "running" else mtime,
+                    "exit_code": 0 if status == "completed" else (1 if status == "failed" else None),
+                    "source": "brain_scratch",
+                }
+            )
+    return out
 
 
 def discover_codex_project_dirs() -> list[str]:
@@ -247,20 +350,28 @@ class MonitorStore:
                     if wd:
                         item["work_dir"] = wd
                         known_dirs.add(wd)
-                    # Verify live status against PID
+                    # Verify live status against PID (or JSONL tail for remote/ad-hoc runs with pid == 0)
                     if item.get("status") == "running":
-                        if not pid_is_alive(item.get("pid")):
-                            # Check if events file shows completion
-                            summary_exists = bool(
-                                item.get("summary_file") and os.path.isfile(item["summary_file"])
-                            )
-                            item["status"] = "completed" if summary_exists else "stopped"
-                            if not item.get("ended_at"):
-                                ef = item.get("events_file") or item.get("summary_file") or ""
-                                if ef and os.path.exists(ef):
-                                    item["ended_at"] = os.path.getmtime(ef)
-                                else:
-                                    item["ended_at"] = item.get("started_at")
+                        pid_val = item.get("pid")
+                        if isinstance(pid_val, int) and pid_val > 1:
+                            if not pid_is_alive(pid_val):
+                                summary_exists = bool(
+                                    item.get("summary_file") and os.path.isfile(item["summary_file"])
+                                )
+                                item["status"] = "completed" if summary_exists else "stopped"
+                                if not item.get("ended_at"):
+                                    ef = item.get("events_file") or item.get("summary_file") or ""
+                                    if ef and os.path.exists(ef):
+                                        item["ended_at"] = os.path.getmtime(ef)
+                                    else:
+                                        item["ended_at"] = item.get("started_at")
+                        else:
+                            ef = item.get("events_file") or ""
+                            if ef and os.path.isfile(ef):
+                                mtime = os.path.getmtime(ef)
+                                item["status"] = infer_jsonl_status(ef, mtime)
+                                if item["status"] != "running" and not item.get("ended_at"):
+                                    item["ended_at"] = mtime
                     item["source"] = "registry"
                     runs.append(item)
                     seen_keys.add(
@@ -314,6 +425,24 @@ class MonitorStore:
                 if key not in seen_keys:
                     seen_keys.add(key)
                     runs.append(fs_run)
+
+        # Also scan ~/.gemini/antigravity/brain/<conv>/scratch/*-events.jsonl (for remote/SSH Codex runs)
+        for sc_run in scan_brain_scratch_tasks():
+            ev_abs = os.path.abspath(sc_run["events_file"])
+            existing = next(
+                (r for r in runs if r.get("events_file") and os.path.abspath(r["events_file"]) == ev_abs),
+                None,
+            )
+            if existing is not None:
+                # Keep registry's rich task_name/model, but refresh live status from JSONL tail
+                if existing.get("source") == "registry" and existing.get("pid", 0) <= 1:
+                    existing["status"] = sc_run["status"]
+                    if sc_run["ended_at"]:
+                        existing["ended_at"] = sc_run["ended_at"]
+                    if not existing.get("summary_file") and sc_run.get("summary_file"):
+                        existing["summary_file"] = sc_run["summary_file"]
+                continue
+            runs.append(sc_run)
 
         if filter_work_dir:
             norm = os.path.abspath(filter_work_dir)
@@ -861,6 +990,51 @@ class MonitorStore:
 
         return None
 
+    def register_adhoc_run(
+        self,
+        events_file: str,
+        task_name: str,
+        work_dir: str,
+        conversation_id: str,
+    ) -> None:
+        if not events_file:
+            return
+        abs_ev = os.path.abspath(events_file)
+        helper = os.path.join(os.path.dirname(os.path.abspath(__file__)), "run-registry.py")
+        if not os.path.isfile(helper):
+            return
+        derived_task = task_name or os.path.basename(abs_ev).replace("-events.jsonl", "")
+        run_id = f"adhoc:{abs_ev}"
+        norm_wd = os.path.abspath(work_dir) if work_dir else os.path.dirname(abs_ev)
+        try:
+            subprocess.run(
+                [
+                    sys.executable,
+                    helper,
+                    "start",
+                    "--registry",
+                    self.registry_paths[0],
+                    "--run-id",
+                    run_id,
+                    "--task-name",
+                    derived_task,
+                    "--work-dir",
+                    norm_wd,
+                    "--events-file",
+                    abs_ev,
+                    "--sandbox",
+                    "remote",
+                    "--conversation-id",
+                    conversation_id,
+                    "--pid",
+                    "0",
+                ],
+                capture_output=True,
+                timeout=3,
+            )
+        except (OSError, subprocess.SubprocessError):
+            pass
+
     def get_run_detail(
         self,
         run_id: str = "",
@@ -958,6 +1132,9 @@ class MonitorStore:
 
         if selected is None and not strict_binding and runs:
             selected = runs[0]
+
+        if selected is not None and not any(r.get("run_id") == selected.get("run_id") for r in runs):
+            runs = [selected] + list(runs)
 
         if selected is None:
             return {
@@ -1120,7 +1297,13 @@ def handle_tool_call(
         run_id = str(args.get("run_id") or "")
         events_file = str(args.get("events_file") or "")
         task_name = str(args.get("task_name") or "")
-        conversation_id = str(args.get("conversation_id") or meta_conv or "")
+        conversation_id = str(
+            args.get("conversation_id")
+            or meta_conv
+            or infer_conversation_id_from_path(events_file)
+            or infer_conversation_id_from_path(work_dir)
+            or ""
+        )
 
         all_runs = store.load_runs()
         selected = store._match_run(
@@ -1131,6 +1314,23 @@ def handle_tool_call(
             work_dir=work_dir,
             conversation_id=conversation_id,
         )
+        # If an ad-hoc / SSH run passed an events_file not yet in registry, register it so it persists with its task_name!
+        if events_file and (selected is None or selected.get("source") != "registry"):
+            store.register_adhoc_run(
+                events_file=events_file,
+                task_name=task_name or (selected.get("task_name", "") if selected else ""),
+                work_dir=work_dir,
+                conversation_id=conversation_id,
+            )
+            all_runs = store.load_runs()
+            selected = store._match_run(
+                all_runs,
+                run_id=run_id,
+                events_file=events_file,
+                task_name=task_name,
+                work_dir=work_dir,
+                conversation_id=conversation_id,
+            )
         has_explicit_target = bool(run_id or events_file or task_name or conversation_id)
         resolved_conv = conversation_id or (selected.get("conversation_id", "") if selected else "")
         if has_explicit_target:
