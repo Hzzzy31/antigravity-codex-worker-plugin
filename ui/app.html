@@ -1326,6 +1326,7 @@ const state = {
   search: "",
   liveEnabled: true,
   pollInFlight: false,
+  pollQueued: false,
   pollTimer: null,
   lastRenderSig: "",
   lastStripSig: "",
@@ -2283,8 +2284,12 @@ function selectRun(runId, switchToConv = false) {
 }
 
 async function pollNow(forceRender = false) {
-  if (state.pollInFlight) return;
+  if (state.pollInFlight) {
+    if (forceRender) state.pollQueued = true;
+    return;
+  }
   state.pollInFlight = true;
+  state.pollQueued = false;
   try {
     const args = { include_docs: true };
     const b = state.binding;
@@ -2356,6 +2361,10 @@ async function pollNow(forceRender = false) {
     scheduleNextPoll(3500);
   } finally {
     state.pollInFlight = false;
+    if (state.pollQueued) {
+      state.pollQueued = false;
+      pollNow(true);
+    }
   }
 }
 
@@ -2605,15 +2614,20 @@ app.ontoolinput = ({ arguments: args }) => {
 app.ontoolresult = (result) => {
   const sc = result?.structuredContent;
   if (sc) {
-    applyConversationBinding({
-      workDir: sc.boundWorkDir || "",
-      eventsFile: sc.boundEventsFile || "",
-      taskName: sc.boundTaskName || "",
-      runId: sc.boundRunId || "",
-      conversationId: sc.boundConversationId || "",
-    });
-    if (Array.isArray(sc.runs)) state.runs = sc.runs;
     if (typeof sc.allRunsCount === "number") state.allRunsCount = sc.allRunsCount;
+    if (sc.explicitTarget) {
+      applyConversationBinding({
+        workDir: sc.boundWorkDir || "",
+        eventsFile: sc.boundEventsFile || "",
+        taskName: sc.boundTaskName || "",
+        runId: sc.boundRunId || "",
+        conversationId: sc.boundConversationId || "",
+      });
+      if (Array.isArray(sc.runs)) state.runs = sc.runs;
+    } else if (!state.isGlobalView && !state.showAllConversations && !state.binding.explicit) {
+      state.runs = [];
+      state.detail = null;
+    }
   }
   pollNow(true);
 };
@@ -2624,7 +2638,7 @@ async function boot() {
   const caps = app.getHostCapabilities();
   state.canMessage = Boolean(caps?.message);
   state.canOpenLinks = Boolean(caps?.openLinks);
-  state.isGlobalView = !state.canMessage;
+  state.isGlobalView = !Boolean(caps?.message || caps?.updateModelContext);
   if (state.isGlobalView) state.showAllConversations = true;
   await pollNow(true);
 }

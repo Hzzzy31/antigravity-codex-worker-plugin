@@ -1140,37 +1140,35 @@ def handle_tool_call(
                 runs = [selected]
             else:
                 runs = []
+            bound_run_id = selected["run_id"] if selected else run_id
+            bound_conv_id = resolved_conv
         else:
-            runs = all_runs
-            if selected is None:
-                if work_dir:
-                    norm_wd = os.path.abspath(work_dir)
-                    selected = next((r for r in runs if r.get("work_dir") == norm_wd), None)
-                if selected is None and runs:
-                    selected = runs[0]
+            # Empty `{}` launch (e.g., side pane "+" or global sidebar): do NOT fake-bind a conversation!
+            runs = []
+            bound_run_id = ""
+            bound_conv_id = ""
+            selected = None
 
         if selected:
             summary_msg = (
                 f"Opened Codex Monitor: `{selected['task_name']}` "
                 f"({selected['status']}, {selected['repo_name'] or selected['work_dir']}). "
                 f"Scoped to {len(runs)} run(s) in this conversation."
-                if has_explicit_target
-                else f"Opened Codex Monitor: `{selected['task_name']}` ({selected['status']}). Found {len(runs)} run(s)."
             )
         elif task_name or events_file:
             label = task_name or os.path.basename(events_file).replace("-events.jsonl", "")
             summary_msg = f"Opened Codex Monitor bound to `{label}` (waiting for task startup)."
         else:
-            summary_msg = "Opened Codex Monitor (waiting for codex-worker runs)."
+            summary_msg = f"Opened Codex Monitor ({len(all_runs)} total historical run(s))."
 
         return {
             "content": [{"type": "text", "text": summary_msg}],
             "structuredContent": {
-                "boundWorkDir": work_dir,
-                "boundRunId": (selected["run_id"] if selected else run_id),
-                "boundEventsFile": events_file,
-                "boundTaskName": task_name,
-                "boundConversationId": resolved_conv,
+                "boundWorkDir": work_dir if has_explicit_target else "",
+                "boundRunId": bound_run_id,
+                "boundEventsFile": events_file if has_explicit_target else "",
+                "boundTaskName": task_name if has_explicit_target else "",
+                "boundConversationId": bound_conv_id,
                 "explicitTarget": has_explicit_target,
                 "runs": runs,
                 "allRunsCount": len(all_runs),
