@@ -2,7 +2,7 @@
   "$schema": "https://antigravity.google/schemas/v1/plugin.json",
   "name": "codex-worker",
   "displayName": "Codex Worker",
-  "version": "1.4.0",
+  "version": "1.4.1",
   "description": "Orchestrate local OpenAI Codex CLI as a sandboxed coding worker with a native Antigravity Codex Monitor side pane for conversation timelines, collapsible tool groups, GFM specs, and live git diffs.",
   "logo": "assets/logo.svg",
   "author": {
@@ -12,7 +12,14 @@
   "homepage": "https://github.com/Hzzzy31/antigravity-codex-worker-plugin",
   "repository": "https://github.com/Hzzzy31/antigravity-codex-worker-plugin",
   "license": "MIT",
-  "keywords": ["codex", "openai", "worker", "monitor", "code-review", "diff"],
+  "keywords": [
+    "codex",
+    "openai",
+    "worker",
+    "monitor",
+    "code-review",
+    "diff"
+  ],
   "suggestedPrompts": [
     "Open the Codex Monitor panel to inspect recent worker runs",
     "Use codex-worker to design a plan, delegate implementation to Codex, and review the diff",

@@ -1251,7 +1251,6 @@ TOOLS: list[dict[str, Any]] = [
             "ui": {"resourceUri": APP_URI},
             "com.google.antigravity/ui": {
                 "entrypoints": [
-                    {"type": "aux_pane", "title": "Codex Monitor (MCP)"},
                     {"type": "global", "title": "Codex Monitor"},
                 ]
             },

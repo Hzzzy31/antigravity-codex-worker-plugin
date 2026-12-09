@@ -9,7 +9,7 @@
 ## Highlights / 核心特性
 
 - **Native Antigravity Sidecar + MCP App (`Codex Monitor`)**：
-  - **Swarm-grade Per-Conversation Sidecar UI（原生 Sidecar 侧边栏，同 Swarm 体验）**：Enable the bundled `Codex Monitor` sidecar in Customizations to get automatic per-conversation binding via `window.sidecar.conversationId` — opening **`+` → Codex Monitor** in any conversation automatically scopes strictly to that conversation's Codex runs (local or remote SSH) and switches live as you move between conversations.
+  - **Swarm-grade Per-Conversation Sidecar UI（原生 Sidecar 侧边栏，同 Swarm 体验）**：Starts automatically with the plugin and receives `window.sidecar.conversationId` natively — opening **`+` → Codex Monitor** in any conversation automatically scopes strictly to that conversation's Codex runs (local or remote SSH) and switches live as you move between conversations.
   - **Global Left Sidebar + Tool Fallback (`MCP App`)**：Browse all historical runs across conversations from the **Left Sidebar**, or click any active conversation directly when launched without context.
   - Automatically syncs with Antigravity's native **Light / Dark theme** and CSS design tokens.
   - **Conversation-style Timeline（原生对话流）**：Groups dozens of noisy shell commands, reasoning summaries, and file edits between messages into clean collapsible disclosure rows with a live running spinner and deduplicated workspace file chips (click any file chip to open it natively in Antigravity's FileView).
@@ -64,7 +64,7 @@ Antigravity automatically discovers and loads the plugin without a restart.
    - *"Use `/codex-worker` to design the pagination refactor for `src/api/users.ts`, confirm the plan with me, delegate coding to Codex, and review the diff + unit tests."*
    - *"用 `/codex-worker` 排查并修复这个 bug，指定 `fast` 速度、思考强度 `xhigh`，改完帮我验收 diff 和单测。"*
 2. **Watch live progress in Codex Monitor**：
-   - **Recommended (Swarm-identical per-conversation auto-scoping)**: Open Customizations → **Codex Worker** and toggle on the **Codex Monitor** sidecar once. Then open **`+` → Codex Monitor** in any conversation to automatically track only that conversation's Codex tasks.
+   - **Per-conversation Side Pane (Swarm-identical)**: Open **`+` → Codex Monitor** in any conversation — it starts automatically with the plugin and tracks only that conversation's Codex tasks.
    - **Global overview**: Open **Left Sidebar → Codex Monitor** anytime to browse runs across all conversations.
 
 ---
