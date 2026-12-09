@@ -81,6 +81,7 @@ def main() -> int:
     p.add_argument("--effort", default="")
     p.add_argument("--tier", default="")
     p.add_argument("--sandbox", default="")
+    p.add_argument("--conversation-id", default="")
     p.add_argument("--resume-last", action="store_true")
     p.add_argument("--pid", type=int, default=0)
     p.add_argument("--exit-code", type=int, default=0)
@@ -101,6 +102,7 @@ def main() -> int:
                 "effort": args.effort,
                 "tier": args.tier,
                 "sandbox": args.sandbox,
+                "conversation_id": args.conversation_id,
                 "resume_last": bool(args.resume_last),
                 "pid": args.pid,
                 "status": "running",

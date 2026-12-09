@@ -145,6 +145,7 @@ if ($pythonExe -and (Test-Path -LiteralPath $registryHelper -PathType Leaf)) {
         "--effort", $(if ($ReasoningEffort) { $ReasoningEffort } else { "(default)" }),
         "--tier", $(if ($ServiceTier) { $ServiceTier } else { "(default)" }),
         "--sandbox", $Sandbox,
+        "--conversation-id", $(if ($env:ANTIGRAVITY_CONVERSATION_ID) { $env:ANTIGRAVITY_CONVERSATION_ID } else { "" }),
         "--pid", "$PID"
     )
     if ($ResumeLast) { $regArgs += "--resume-last" }

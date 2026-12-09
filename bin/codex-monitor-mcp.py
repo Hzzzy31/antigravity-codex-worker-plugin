@@ -13,12 +13,12 @@ from __future__ import annotations
 import argparse
 import json
 import os
-import pathlib
 import re
 import shlex
 import subprocess
 import sys
 import time
+import pathlib
 from typing import Any
 
 APP_URI = "ui://codex-monitor/app.html"
@@ -356,6 +356,7 @@ class MonitorStore:
                     "effort": r.get("effort") or "",
                     "tier": r.get("tier") or "",
                     "sandbox": r.get("sandbox") or "",
+                    "conversation_id": r.get("conversation_id") or "",
                     "resume_last": bool(r.get("resume_last")),
                     "started_at": started,
                     "ended_at": ended,
@@ -823,44 +824,111 @@ class MonitorStore:
         except (OSError, subprocess.SubprocessError) as e:
             return {"diff": f"git diff failed: {e}", "truncated": False, "is_untracked": False}
 
+    def _match_run(
+        self,
+        runs: list[dict[str, Any]],
+        run_id: str = "",
+        events_file: str = "",
+        task_name: str = "",
+        work_dir: str = "",
+        conversation_id: str = "",
+    ) -> dict[str, Any] | None:
+        if run_id and not run_id.startswith("pending:"):
+            for r in runs:
+                if r["run_id"] == run_id:
+                    return r
+
+        if events_file:
+            abs_ev = os.path.abspath(events_file)
+            for r in runs:
+                if r.get("events_file") and os.path.abspath(r["events_file"]) == abs_ev:
+                    return r
+
+        norm_wd = os.path.abspath(work_dir) if work_dir else ""
+        if task_name:
+            if norm_wd:
+                for r in runs:
+                    if r.get("task_name") == task_name and r.get("work_dir") == norm_wd:
+                        return r
+            for r in runs:
+                if r.get("task_name") == task_name:
+                    return r
+
+        if conversation_id:
+            for r in runs:
+                if r.get("conversation_id") == conversation_id:
+                    return r
+
+        return None
+
     def get_run_detail(
         self,
         run_id: str = "",
         work_dir: str = "",
         events_file: str = "",
+        task_name: str = "",
+        conversation_id: str = "",
+        strict_binding: bool = False,
         include_docs: bool = True,
     ) -> dict[str, Any]:
-        runs = self.load_runs(filter_work_dir=work_dir if not run_id else "")
-        selected: dict[str, Any] | None = None
-        if run_id:
-            for r in runs:
-                if r["run_id"] == run_id:
-                    selected = r
-                    break
-        if selected is None and events_file:
-            abs_ev = os.path.abspath(events_file)
-            for r in runs:
-                if r.get("events_file") and os.path.abspath(r["events_file"]) == abs_ev:
-                    selected = r
-                    break
-            if selected is None:
-                selected = {
-                    "run_id": f"file:{abs_ev}",
-                    "task_name": os.path.basename(abs_ev).replace("-events.jsonl", ""),
-                    "work_dir": os.path.abspath(work_dir) if work_dir else "",
-                    "repo_name": os.path.basename(work_dir.rstrip("/")) if work_dir else "",
-                    "status": "completed",
-                    "events_file": abs_ev,
-                    "spec_file": "",
-                    "summary_file": "",
-                    "model": "",
-                    "effort": "",
-                    "tier": "",
-                    "sandbox": "",
-                    "resume_last": False,
-                    "elapsed_sec": 0.0,
-                }
-        if selected is None and runs:
+        # Load all runs so the dropdown stays complete, while matching strictly to requested scope
+        all_runs = self.load_runs()
+        runs = all_runs
+        selected = self._match_run(
+            runs,
+            run_id=run_id,
+            events_file=events_file,
+            task_name=task_name,
+            work_dir=work_dir,
+            conversation_id=conversation_id,
+        )
+
+        if selected is None and (events_file or task_name):
+            abs_ev = os.path.abspath(events_file) if events_file else ""
+            derived_task = task_name or (
+                os.path.basename(abs_ev).replace("-events.jsonl", "") if abs_ev else "starting"
+            )
+            norm_wd = os.path.abspath(work_dir) if work_dir else ""
+            if not norm_wd and abs_ev and ".codex-tasks" in abs_ev:
+                norm_wd = os.path.dirname(os.path.dirname(abs_ev))
+            spec_guess = (
+                os.path.join(norm_wd, ".codex-tasks", f"{derived_task}-spec.md") if norm_wd else ""
+            )
+            if spec_guess and not os.path.isfile(spec_guess):
+                alt_spec = os.path.join(norm_wd, ".codex-tasks", f"{derived_task}.md")
+                spec_guess = alt_spec if os.path.isfile(alt_spec) else ""
+            summary_guess = (
+                os.path.join(norm_wd, ".codex-tasks", f"{derived_task}-summary.md") if norm_wd else ""
+            )
+            ev_exists = bool(abs_ev and os.path.isfile(abs_ev))
+            selected = {
+                "run_id": f"pending:{abs_ev or derived_task}",
+                "task_name": derived_task,
+                "work_dir": norm_wd,
+                "repo_name": os.path.basename(norm_wd.rstrip("/")) if norm_wd else "",
+                "status": "running" if (strict_binding or not ev_exists) else "completed",
+                "pending": not ev_exists,
+                "events_file": abs_ev,
+                "has_events": ev_exists,
+                "events_bytes": os.path.getsize(abs_ev) if ev_exists else 0,
+                "spec_file": spec_guess,
+                "summary_file": summary_guess if os.path.isfile(summary_guess) else "",
+                "conversation_id": conversation_id,
+                "model": "",
+                "effort": "",
+                "tier": "",
+                "sandbox": "",
+                "resume_last": "-rework-" in derived_task,
+                "elapsed_sec": 0.0,
+            }
+
+        if selected is None and work_dir:
+            norm_wd = os.path.abspath(work_dir)
+            wd_runs = [r for r in runs if r.get("work_dir") == norm_wd]
+            if wd_runs:
+                selected = wd_runs[0]
+
+        if selected is None and not strict_binding and runs:
             selected = runs[0]
 
         if selected is None:
@@ -918,13 +986,21 @@ TOOLS: list[dict[str, Any]] = [
                     "type": "string",
                     "description": "Optional workspace absolute path to focus on.",
                 },
+                "events_file": {
+                    "type": "string",
+                    "description": "Path to the specific task's -events.jsonl file (strongly recommended so the side pane binds to this exact run).",
+                },
+                "task_name": {
+                    "type": "string",
+                    "description": "Optional task id/name (e.g., 004-update-configs) to bind this conversation's monitor to.",
+                },
                 "run_id": {
                     "type": "string",
                     "description": "Optional specific run ID to open.",
                 },
-                "events_file": {
+                "conversation_id": {
                     "type": "string",
-                    "description": "Optional path to a specific -events.jsonl file.",
+                    "description": "Optional Antigravity conversation ID to scope runs to.",
                 },
             },
             "additionalProperties": False,
@@ -962,6 +1038,9 @@ TOOLS: list[dict[str, Any]] = [
                 "run_id": {"type": "string"},
                 "work_dir": {"type": "string"},
                 "events_file": {"type": "string"},
+                "task_name": {"type": "string"},
+                "conversation_id": {"type": "string"},
+                "strict_binding": {"type": "boolean"},
                 "include_docs": {"type": "boolean"},
             },
             "additionalProperties": False,
@@ -986,19 +1065,48 @@ TOOLS: list[dict[str, Any]] = [
 ]
 
 
-def handle_tool_call(store: MonitorStore, name: str, args: dict[str, Any]) -> dict[str, Any]:
+def extract_meta_conversation_id(meta: Any) -> str:
+    if not isinstance(meta, dict):
+        return ""
+    for k in ("conversationId", "conversation_id", "com.google.antigravity/conversationId"):
+        v = meta.get(k)
+        if isinstance(v, str) and v.strip():
+            return v.strip()
+    return ""
+
+
+def handle_tool_call(
+    store: MonitorStore,
+    name: str,
+    args: dict[str, Any],
+    meta: dict[str, Any] | None = None,
+) -> dict[str, Any]:
     args = args or {}
+    meta_conv = extract_meta_conversation_id(meta)
 
     if name == "open_codex_monitor":
         work_dir = str(args.get("work_dir") or "")
         run_id = str(args.get("run_id") or "")
         events_file = str(args.get("events_file") or "")
-        runs = store.load_runs(filter_work_dir=work_dir if not run_id else "")
-        selected = None
-        if run_id:
-            selected = next((r for r in runs if r["run_id"] == run_id), None)
-        if selected is None and runs:
-            selected = runs[0]
+        task_name = str(args.get("task_name") or "")
+        conversation_id = str(args.get("conversation_id") or meta_conv or "")
+
+        runs = store.load_runs()
+        selected = store._match_run(
+            runs,
+            run_id=run_id,
+            events_file=events_file,
+            task_name=task_name,
+            work_dir=work_dir,
+            conversation_id=conversation_id,
+        )
+        has_explicit_target = bool(run_id or events_file or task_name or conversation_id)
+        if selected is None and not has_explicit_target:
+            if work_dir:
+                norm_wd = os.path.abspath(work_dir)
+                selected = next((r for r in runs if r.get("work_dir") == norm_wd), None)
+            if selected is None and runs:
+                selected = runs[0]
 
         if selected:
             summary_msg = (
@@ -1006,15 +1114,21 @@ def handle_tool_call(store: MonitorStore, name: str, args: dict[str, Any]) -> di
                 f"({selected['status']}, {selected['repo_name'] or selected['work_dir']}). "
                 f"Found {len(runs)} run(s)."
             )
+        elif task_name or events_file:
+            label = task_name or os.path.basename(events_file).replace("-events.jsonl", "")
+            summary_msg = f"Opened Codex Monitor bound to `{label}` (waiting for task startup)."
         else:
             summary_msg = "Opened Codex Monitor (waiting for codex-worker runs)."
 
         return {
             "content": [{"type": "text", "text": summary_msg}],
             "structuredContent": {
-                "initialFilterWorkDir": work_dir,
-                "initialRunId": (selected["run_id"] if selected else run_id),
-                "initialEventsFile": events_file,
+                "boundWorkDir": work_dir,
+                "boundRunId": (selected["run_id"] if selected else run_id),
+                "boundEventsFile": events_file,
+                "boundTaskName": task_name,
+                "boundConversationId": conversation_id or (selected.get("conversation_id", "") if selected else ""),
+                "explicitTarget": has_explicit_target,
                 "runs": runs,
             },
             "isError": False,
@@ -1033,6 +1147,9 @@ def handle_tool_call(store: MonitorStore, name: str, args: dict[str, Any]) -> di
             run_id=str(args.get("run_id") or ""),
             work_dir=str(args.get("work_dir") or ""),
             events_file=str(args.get("events_file") or ""),
+            task_name=str(args.get("task_name") or ""),
+            conversation_id=str(args.get("conversation_id") or meta_conv or ""),
+            strict_binding=bool(args.get("strict_binding", False)),
             include_docs=bool(args.get("include_docs", True)),
         )
         return {
@@ -1111,7 +1228,8 @@ def run_server(store: MonitorStore) -> int:
             elif method == "tools/call":
                 name = str(params.get("name") or "")
                 arguments = params.get("arguments") or {}
-                result = handle_tool_call(store, name, arguments)
+                meta = params.get("_meta") if isinstance(params.get("_meta"), dict) else None
+                result = handle_tool_call(store, name, arguments, meta=meta)
                 send_json({"jsonrpc": "2.0", "id": req_id, "result": result})
             elif method == "resources/list":
                 send_json(

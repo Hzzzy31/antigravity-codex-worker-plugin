@@ -1004,6 +1004,7 @@
         </select>
         <span class="select-caret">▾</span>
       </div>
+      <button id="backToBoundBtn" class="btn sm" style="display:none;" title="切回当前对话绑定的任务">↩ 当前</button>
       <button id="liveBtn" class="btn live-on" title="切换实时监听">● Live</button>
       <button id="refreshBtn" class="btn icon-only" title="立即刷新">↻</button>
       <button id="reviewBtn" class="btn primary" style="display:none;" title="通知主对话架构师验收">验收</button>
@@ -1161,8 +1162,14 @@ const app = new App({ name: "Codex Monitor", version: "1.2.0" }, {});
 const state = {
   runs: [],
   selectedRunId: "",
-  filterWorkDir: "",
-  initialEventsFile: "",
+  binding: {
+    workDir: "",
+    eventsFile: "",
+    taskName: "",
+    runId: "",
+    conversationId: "",
+    explicit: false,
+  },
   userPinnedRun: false,
   detail: null,
   activeTab: "conversation",
@@ -1189,6 +1196,7 @@ const state = {
 
 const $ = (id) => document.getElementById(id);
 const runSelectEl = $("runSelect");
+const backToBoundBtnEl = $("backToBoundBtn");
 const contentEl = $("content");
 const liveBtnEl = $("liveBtn");
 const refreshBtnEl = $("refreshBtn");
@@ -1636,23 +1644,39 @@ async function copyText(text, btn) {
    ============================================================================ */
 function updateRunSelector() {
   const runs = state.runs || [];
-  if (!runs.length) {
-    runSelectEl.innerHTML = '<option value="">暂无 codex-worker 任务</option>';
-    return;
+  const curRun = state.detail?.run;
+  const boundConv = state.binding.conversationId;
+  const opts = [];
+
+  if (curRun && curRun.pending && !runs.some((r) => r.run_id === curRun.run_id)) {
+    const repo = curRun.repo_name ? `[${curRun.repo_name}] ` : "";
+    opts.push(
+      `<option value="${escHtml(curRun.run_id)}" selected>● ${escHtml(repo + curRun.task_name)} · 启动中…</option>`
+    );
   }
-  runSelectEl.innerHTML = runs
-    .map((r) => {
-      const icon =
-        r.status === "running" ? "●" :
-        r.status === "completed" ? "✓" :
-        r.status === "failed" ? "✕" : "○";
-      const repo = r.repo_name ? `[${r.repo_name}] ` : "";
-      const age = r.status === "running" ? "运行中" : fmtRelTime(r.ended_at || r.started_at);
-      const label = `${icon} ${repo}${r.task_name}${age ? " · " + age : ""}`;
-      const sel = r.run_id === state.selectedRunId ? "selected" : "";
-      return `<option value="${escHtml(r.run_id)}" ${sel}>${escHtml(label)}</option>`;
-    })
-    .join("");
+
+  for (const r of runs) {
+    const icon =
+      r.status === "running" ? "●" :
+      r.status === "completed" ? "✓" :
+      r.status === "failed" ? "✕" : "○";
+    const sameConv = boundConv && r.conversation_id && r.conversation_id === boundConv;
+    const prefix = sameConv ? "★ " : "";
+    const repo = r.repo_name ? `[${r.repo_name}] ` : "";
+    const age = r.status === "running" ? "运行中" : fmtRelTime(r.ended_at || r.started_at);
+    const label = `${prefix}${icon} ${repo}${r.task_name}${age ? " · " + age : ""}`;
+    const sel = r.run_id === state.selectedRunId ? "selected" : "";
+    opts.push(`<option value="${escHtml(r.run_id)}" ${sel}>${escHtml(label)}</option>`);
+  }
+
+  if (!opts.length) {
+    runSelectEl.innerHTML = '<option value="">暂无 codex-worker 任务</option>';
+  } else {
+    runSelectEl.innerHTML = opts.join("");
+  }
+
+  backToBoundBtnEl.style.display =
+    state.userPinnedRun && state.binding.explicit ? "inline-flex" : "none";
 }
 
 function updateTopStatus() {
@@ -2132,9 +2156,21 @@ async function pollNow(forceRender = false) {
   state.pollInFlight = true;
   try {
     const args = { include_docs: true };
-    if (state.selectedRunId) args.run_id = state.selectedRunId;
-    else if (state.initialEventsFile) args.events_file = state.initialEventsFile;
-    if (state.filterWorkDir && !state.userPinnedRun) args.work_dir = state.filterWorkDir;
+    const b = state.binding;
+
+    if (state.userPinnedRun && state.selectedRunId) {
+      args.run_id = state.selectedRunId;
+    } else if (b.explicit) {
+      if (b.runId) args.run_id = b.runId;
+      if (b.eventsFile) args.events_file = b.eventsFile;
+      if (b.taskName) args.task_name = b.taskName;
+      if (b.workDir) args.work_dir = b.workDir;
+      if (b.conversationId) args.conversation_id = b.conversationId;
+      args.strict_binding = true;
+    } else {
+      if (state.selectedRunId) args.run_id = state.selectedRunId;
+      if (b.workDir) args.work_dir = b.workDir;
+    }
 
     const res = await app.callServerTool({
       name: "codex_monitor_get_run",
@@ -2146,15 +2182,49 @@ async function pollNow(forceRender = false) {
     const runs = detail.runs || [];
     state.runs = runs;
 
-    const liveRun = runs.find((r) => r.status === "running");
-    if (!state.userPinnedRun && liveRun && liveRun.run_id !== detail.run?.run_id) {
-      state.selectedRunId = liveRun.run_id;
-      state.pollInFlight = false;
-      await pollNow(true);
-      return;
+    // Learn conversation_id from matched run once available
+    if (b.explicit && !b.conversationId && detail.run?.conversation_id) {
+      b.conversationId = detail.run.conversation_id;
     }
 
-    if (detail.run?.run_id) state.selectedRunId = detail.run.run_id;
+    // Auto-follow live runs ONLY within matching scope (never hijack across unrelated conversations)
+    if (!state.userPinnedRun) {
+      let candidateLive = null;
+      if (b.explicit) {
+        if (b.conversationId) {
+          candidateLive = runs.find(
+            (r) => r.status === "running" && r.conversation_id === b.conversationId
+          );
+        } else if (b.eventsFile) {
+          candidateLive = runs.find(
+            (r) => r.status === "running" && r.events_file === b.eventsFile
+          );
+        }
+      } else {
+        candidateLive = runs.find(
+          (r) => r.status === "running" && (!b.workDir || r.work_dir === b.workDir)
+        );
+      }
+
+      if (candidateLive && candidateLive.run_id !== detail.run?.run_id) {
+        if (b.explicit) {
+          b.runId = candidateLive.run_id;
+          b.eventsFile = candidateLive.events_file || b.eventsFile;
+          b.taskName = candidateLive.task_name || b.taskName;
+        }
+        state.selectedRunId = candidateLive.run_id;
+        state.pollInFlight = false;
+        await pollNow(true);
+        return;
+      }
+    }
+
+    if (detail.run?.run_id) {
+      state.selectedRunId = detail.run.run_id;
+      if (b.explicit && !detail.run.pending && !state.userPinnedRun) {
+        b.runId = detail.run.run_id;
+      }
+    }
     state.detail = detail;
     updateRunSelector();
     updateTopStatus();
@@ -2197,6 +2267,17 @@ runSelectEl.addEventListener("change", () => {
   state.expandedCmds.clear();
   state.expandedFileChips.clear();
   state.groupFilters = {};
+  state.selectedDiffPath = "__ALL__";
+  state.diffCache = null;
+  state.lastRenderSig = "";
+  pollNow(true);
+});
+
+backToBoundBtnEl.addEventListener("click", () => {
+  state.userPinnedRun = false;
+  state.selectedRunId = state.binding.runId || "";
+  state.expandedGroups.clear();
+  state.expandedCmds.clear();
   state.selectedDiffPath = "__ALL__";
   state.diffCache = null;
   state.lastRenderSig = "";
@@ -2393,24 +2474,63 @@ contentEl.addEventListener("click", async (e) => {
   }
 });
 
+function applyConversationBinding(next) {
+  const hasExplicit = Boolean(
+    next.eventsFile || next.taskName || next.runId || next.conversationId
+  );
+  const targetChanged =
+    (next.eventsFile && next.eventsFile !== state.binding.eventsFile) ||
+    (next.taskName && next.taskName !== state.binding.taskName) ||
+    (next.runId && next.runId !== state.binding.runId) ||
+    (next.conversationId && next.conversationId !== state.binding.conversationId);
+
+  if (next.workDir) state.binding.workDir = next.workDir;
+  if (hasExplicit) {
+    state.binding.eventsFile = next.eventsFile || "";
+    state.binding.taskName = next.taskName || "";
+    state.binding.runId = next.runId || "";
+    if (next.conversationId) state.binding.conversationId = next.conversationId;
+    state.binding.explicit = true;
+    // A new open_codex_monitor call from the current conversation always takes priority
+    state.userPinnedRun = false;
+  }
+
+  if (targetChanged) {
+    state.selectedRunId = next.runId || "";
+    state.expandedGroups.clear();
+    state.expandedCmds.clear();
+    state.expandedFileChips.clear();
+    state.groupFilters = {};
+    state.selectedDiffPath = "__ALL__";
+    state.diffCache = null;
+    state.lastRenderSig = "";
+  }
+}
+
 // Register MCP App handlers BEFORE connect()
 app.onhostcontextchanged = (ctx) => applyThemeContext(ctx);
 
 app.ontoolinput = ({ arguments: args }) => {
-  if (args?.work_dir) state.filterWorkDir = args.work_dir;
-  if (args?.run_id) {
-    state.selectedRunId = args.run_id;
-    state.userPinnedRun = true;
-  }
-  if (args?.events_file) state.initialEventsFile = args.events_file;
+  if (!args) return;
+  applyConversationBinding({
+    workDir: args.work_dir || "",
+    eventsFile: args.events_file || "",
+    taskName: args.task_name || "",
+    runId: args.run_id || "",
+    conversationId: args.conversation_id || "",
+  });
 };
 
 app.ontoolresult = (result) => {
   const sc = result?.structuredContent;
   if (sc) {
-    if (sc.initialFilterWorkDir) state.filterWorkDir = sc.initialFilterWorkDir;
-    if (sc.initialRunId && !state.userPinnedRun) state.selectedRunId = sc.initialRunId;
-    if (sc.initialEventsFile) state.initialEventsFile = sc.initialEventsFile;
+    applyConversationBinding({
+      workDir: sc.boundWorkDir || "",
+      eventsFile: sc.boundEventsFile || "",
+      taskName: sc.boundTaskName || "",
+      runId: sc.boundRunId || "",
+      conversationId: sc.boundConversationId || "",
+    });
     if (Array.isArray(sc.runs)) {
       state.runs = sc.runs;
       updateRunSelector();

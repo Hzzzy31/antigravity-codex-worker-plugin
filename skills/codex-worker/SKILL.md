@@ -52,7 +52,11 @@ Resolve `<skill-dir>` as the directory containing this `SKILL.md` file, then inv
 
 - **Execution Rule**: Because `codex` reads authentication from `~/.codex` and connects to the OpenAI API over the network, set `WaitMsBeforeAsync: 10000` when calling `run_command` (and if your `run_command` tool schema exposes a `BypassSandbox` parameter, set `BypassSandbox: true` ONLY on this dispatch command while keeping your own inspection/review commands sandboxed).
 - **Async Handling**: Coding tasks often take 30–180 seconds. If the command moves to background after 10 seconds, **stop calling tools and wait** — the system automatically wakes you when the background task finishes. Never poll in a loop.
-- **Native Live Monitor Panel**: If the `open_codex_monitor` MCP tool (bundled with the `codex-worker` plugin) is available, call `open_codex_monitor` with `work_dir: "<workspace-abs-path>"` right after launching `run-codex.sh` (or when the user asks to watch Codex progress) so Antigravity opens the native **Codex Monitor** side pane automatically.
+- **Native Live Monitor Panel**: Right after dispatching `run-codex.sh` / `run-codex.ps1` (or in parallel with `run_command`), if the `open_codex_monitor` MCP tool (bundled with the `codex-worker` plugin) is available, **always** call `open_codex_monitor` with:
+  - `work_dir`: `"<workspace-abs-path>"`
+  - `events_file`: `"<workspace-abs-path>/.codex-tasks/<task-id>-events.jsonl"` (or `<task-id>-rework-N-events.jsonl` on rework rounds)
+  - `task_name`: `"<task-id>"`
+  Passing `events_file` and `task_name` binds this conversation's **Codex Monitor** side pane to this exact run (and automatically switches the pane on follow-up tasks or rework rounds without colliding with other conversations in the same workspace).
 - **Command Shape** (resolve `<skill-dir>` and `<workspace-abs-path>` to concrete literal paths — avoid `$(...)` or shell variables so user approval prefix-matches cleanly):
 
 ```powershell

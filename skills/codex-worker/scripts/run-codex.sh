@@ -133,6 +133,7 @@ if [[ -f "$REGISTRY_HELPER" ]] && command -v python3 >/dev/null 2>&1; then
     "--effort" "${REASONING_EFFORT:-(default)}"
     "--tier" "${SERVICE_TIER:-(default)}"
     "--sandbox" "$SANDBOX"
+    "--conversation-id" "${ANTIGRAVITY_CONVERSATION_ID:-}"
     "--pid" "$$"
   )
   if [[ "$RESUME_LAST" -eq 1 ]]; then
