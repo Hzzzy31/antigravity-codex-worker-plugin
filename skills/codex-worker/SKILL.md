@@ -56,7 +56,8 @@ Resolve `<skill-dir>` as the directory containing this `SKILL.md` file, then inv
   - `work_dir`: `"<workspace-abs-path>"`
   - `events_file`: `"<workspace-abs-path>/.codex-tasks/<task-id>-events.jsonl"` (or `<task-id>-rework-N-events.jsonl` on rework rounds)
   - `task_name`: `"<task-id>"`
-  Passing `events_file` and `task_name` binds this conversation's **Codex Monitor** side pane to this exact run (and automatically switches the pane on follow-up tasks or rework rounds without colliding with other conversations in the same workspace).
+  - `conversation_id`: `"<current-conversation-id>"` (from your conversation metadata)
+  Passing `conversation_id`, `events_file`, and `task_name` strictly isolates this conversation's **Codex Monitor** side pane to runs from this conversation only (never mixing runs from other conversations).
 - **Command Shape** (resolve `<skill-dir>` and `<workspace-abs-path>` to concrete literal paths — avoid `$(...)` or shell variables so user approval prefix-matches cleanly):
 
 ```powershell

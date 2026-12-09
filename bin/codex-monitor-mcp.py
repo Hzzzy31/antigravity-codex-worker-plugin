@@ -869,11 +869,36 @@ class MonitorStore:
         task_name: str = "",
         conversation_id: str = "",
         strict_binding: bool = False,
+        conversation_only: bool = False,
         include_docs: bool = True,
     ) -> dict[str, Any]:
-        # Load all runs so the dropdown stays complete, while matching strictly to requested scope
         all_runs = self.load_runs()
-        runs = all_runs
+        all_runs_count = len(all_runs)
+
+        if conversation_only:
+            if conversation_id:
+                scoped_runs = [r for r in all_runs if r.get("conversation_id") == conversation_id]
+            elif events_file or task_name or run_id:
+                matched_one = self._match_run(
+                    all_runs,
+                    run_id=run_id,
+                    events_file=events_file,
+                    task_name=task_name,
+                    work_dir=work_dir,
+                )
+                if matched_one and matched_one.get("conversation_id"):
+                    cid = matched_one["conversation_id"]
+                    scoped_runs = [r for r in all_runs if r.get("conversation_id") == cid]
+                elif matched_one:
+                    scoped_runs = [matched_one]
+                else:
+                    scoped_runs = []
+            else:
+                scoped_runs = []
+            runs = scoped_runs
+        else:
+            runs = all_runs
+
         selected = self._match_run(
             runs,
             run_id=run_id,
@@ -882,6 +907,9 @@ class MonitorStore:
             work_dir=work_dir,
             conversation_id=conversation_id,
         )
+        # If user explicitly pinned a run outside current conversation, still allow finding it in all_runs
+        if selected is None and run_id and not run_id.startswith("pending:") and not conversation_only:
+            selected = self._match_run(all_runs, run_id=run_id)
 
         if selected is None and (events_file or task_name):
             abs_ev = os.path.abspath(events_file) if events_file else ""
@@ -922,7 +950,7 @@ class MonitorStore:
                 "elapsed_sec": 0.0,
             }
 
-        if selected is None and work_dir:
+        if selected is None and work_dir and not conversation_only:
             norm_wd = os.path.abspath(work_dir)
             wd_runs = [r for r in runs if r.get("work_dir") == norm_wd]
             if wd_runs:
@@ -935,6 +963,7 @@ class MonitorStore:
             return {
                 "run": None,
                 "runs": runs,
+                "all_runs_count": all_runs_count,
                 "parsed": None,
                 "git": {"is_git": False, "branch": "", "files": []},
                 "spec_text": "",
@@ -961,6 +990,7 @@ class MonitorStore:
         return {
             "run": selected,
             "runs": runs,
+            "all_runs_count": all_runs_count,
             "parsed": parsed,
             "git": git_info,
             "spec_text": spec_text,
@@ -1041,6 +1071,7 @@ TOOLS: list[dict[str, Any]] = [
                 "task_name": {"type": "string"},
                 "conversation_id": {"type": "string"},
                 "strict_binding": {"type": "boolean"},
+                "conversation_only": {"type": "boolean"},
                 "include_docs": {"type": "boolean"},
             },
             "additionalProperties": False,
@@ -1091,9 +1122,9 @@ def handle_tool_call(
         task_name = str(args.get("task_name") or "")
         conversation_id = str(args.get("conversation_id") or meta_conv or "")
 
-        runs = store.load_runs()
+        all_runs = store.load_runs()
         selected = store._match_run(
-            runs,
+            all_runs,
             run_id=run_id,
             events_file=events_file,
             task_name=task_name,
@@ -1101,18 +1132,30 @@ def handle_tool_call(
             conversation_id=conversation_id,
         )
         has_explicit_target = bool(run_id or events_file or task_name or conversation_id)
-        if selected is None and not has_explicit_target:
-            if work_dir:
-                norm_wd = os.path.abspath(work_dir)
-                selected = next((r for r in runs if r.get("work_dir") == norm_wd), None)
-            if selected is None and runs:
-                selected = runs[0]
+        resolved_conv = conversation_id or (selected.get("conversation_id", "") if selected else "")
+        if has_explicit_target:
+            if resolved_conv:
+                runs = [r for r in all_runs if r.get("conversation_id") == resolved_conv]
+            elif selected:
+                runs = [selected]
+            else:
+                runs = []
+        else:
+            runs = all_runs
+            if selected is None:
+                if work_dir:
+                    norm_wd = os.path.abspath(work_dir)
+                    selected = next((r for r in runs if r.get("work_dir") == norm_wd), None)
+                if selected is None and runs:
+                    selected = runs[0]
 
         if selected:
             summary_msg = (
                 f"Opened Codex Monitor: `{selected['task_name']}` "
                 f"({selected['status']}, {selected['repo_name'] or selected['work_dir']}). "
-                f"Found {len(runs)} run(s)."
+                f"Scoped to {len(runs)} run(s) in this conversation."
+                if has_explicit_target
+                else f"Opened Codex Monitor: `{selected['task_name']}` ({selected['status']}). Found {len(runs)} run(s)."
             )
         elif task_name or events_file:
             label = task_name or os.path.basename(events_file).replace("-events.jsonl", "")
@@ -1127,9 +1170,10 @@ def handle_tool_call(
                 "boundRunId": (selected["run_id"] if selected else run_id),
                 "boundEventsFile": events_file,
                 "boundTaskName": task_name,
-                "boundConversationId": conversation_id or (selected.get("conversation_id", "") if selected else ""),
+                "boundConversationId": resolved_conv,
                 "explicitTarget": has_explicit_target,
                 "runs": runs,
+                "allRunsCount": len(all_runs),
             },
             "isError": False,
         }
@@ -1150,6 +1194,7 @@ def handle_tool_call(
             task_name=str(args.get("task_name") or ""),
             conversation_id=str(args.get("conversation_id") or meta_conv or ""),
             strict_binding=bool(args.get("strict_binding", False)),
+            conversation_only=bool(args.get("conversation_only", False)),
             include_docs=bool(args.get("include_docs", True)),
         )
         return {

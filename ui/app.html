@@ -1150,7 +1150,7 @@
         <button class="tab active" data-tab="conversation">对话</button>
         <button class="tab" data-tab="diff">变更<span id="cntDiff" class="tab-count"></span></button>
         <button class="tab" data-tab="docs">任务单</button>
-        <button class="tab" data-tab="runs">全部任务<span id="cntRuns" class="tab-count"></span></button>
+        <button class="tab" data-tab="runs"><span id="runsTabLabel">本对话</span><span id="cntRuns" class="tab-count"></span></button>
       </nav>
     </header>
 
@@ -1307,7 +1307,10 @@ const app = new App({ name: "Codex Monitor", version: "1.3.0" }, {});
 
 const state = {
   runs: [],
+  allRunsCount: 0,
   selectedRunId: "",
+  isGlobalView: false,
+  showAllConversations: false,
   binding: {
     workDir: "",
     eventsFile: "",
@@ -1351,6 +1354,7 @@ const searchToggleBtnEl = $("searchToggleBtn");
 const refreshBtnEl = $("refreshBtn");
 const cntDiffEl = $("cntDiff");
 const cntRunsEl = $("cntRuns");
+const runsTabLabelEl = $("runsTabLabel");
 const runStripWrapEl = $("runStripWrap");
 const runStripEl = $("runStrip");
 const searchWrapEl = $("searchWrap");
@@ -1741,6 +1745,7 @@ function updateHeaderAndStrip() {
 
   const diffCnt = state.detail?.git?.files?.length || 0;
   cntDiffEl.textContent = diffCnt ? String(diffCnt) : "";
+  runsTabLabelEl.textContent = (state.isGlobalView || state.showAllConversations) ? "全部任务" : "本对话";
   cntRunsEl.textContent = runs.length ? String(runs.length) : "";
 
   // Horizontal one-click run switcher (Swarm channel-tabs look)
@@ -1803,6 +1808,9 @@ function computeTabSig(detail) {
       "runs",
       state.selectedRunId,
       state.binding.conversationId,
+      state.isGlobalView,
+      state.showAllConversations,
+      state.allRunsCount,
       state.search,
       (state.runs || []).map((x) => [x.run_id, x.status, x.task_name, x.ended_at]),
     ]);
@@ -1905,9 +1913,13 @@ function renderConversation() {
   state.codeCopyStore.clear();
 
   if (!run) {
+    const canBrowseAll = !state.isGlobalView && !state.showAllConversations && state.allRunsCount > 0;
     contentEl.innerHTML = `<div class="empty">
-      <div class="empty-title">暂无运行中的 Codex 任务</div>
-      <div class="empty-hint">使用 <code>/codex-worker</code> 派发任务后，会以 Swarm 风格的对话与折叠卡片实时展示进度。</div>
+      <div class="empty-title">${state.isGlobalView ? "暂无 Codex 任务记录" : "当前对话尚未派发 Codex 任务"}</div>
+      <div class="empty-hint">${state.isGlobalView
+        ? "在任意对话中使用 <code>/codex-worker</code> 派发任务后，所有对话的记录都会汇总在这里。"
+        : "在本对话中使用 <code>/codex-worker</code> 派发任务后，此侧边栏会自动绑定并仅展示本对话的进度与变更。"}</div>
+      ${canBrowseAll ? `<button class="ghost-btn filled" id="browseAllRunsBtn" style="margin-top:8px;">浏览全机历史任务 (${state.allRunsCount})</button>` : ""}
     </div>`;
     return;
   }
@@ -2045,8 +2057,22 @@ function renderRunsTab() {
     ? runs.filter((r) => [r.task_name, r.repo_name, r.model, r.work_dir].filter(Boolean).join(" ").toLowerCase().includes(q))
     : runs;
 
+  const scopeToggleHtml = !state.isGlobalView
+    ? `<div class="doc-toolbar">
+        <div class="segmented">
+          <button class="${!state.showAllConversations ? "on" : ""}" data-scope="conv">仅本对话</button>
+          <button class="${state.showAllConversations ? "on" : ""}" data-scope="all">全部对话${state.allRunsCount ? " (" + state.allRunsCount + ")" : ""}</button>
+        </div>
+      </div>`
+    : "";
+
   if (!filtered.length) {
-    contentEl.innerHTML = `<div class="empty"><div class="empty-title">${q ? "未找到匹配任务" : "暂无任务记录"}</div></div>`;
+    contentEl.innerHTML = `<div class="runs-tab">${scopeToggleHtml}<div class="empty">
+      <div class="empty-title">${q ? "未找到匹配任务" : (!state.showAllConversations && !state.isGlobalView ? "当前对话暂无 Codex 任务" : "暂无任务记录")}</div>
+      ${!q && !state.showAllConversations && !state.isGlobalView && state.allRunsCount > 0
+        ? `<button class="ghost-btn filled" id="browseAllRunsBtn" style="margin-top:8px;">查看全部对话 (${state.allRunsCount})</button>`
+        : ""}
+    </div></div>`;
     return;
   }
 
@@ -2059,7 +2085,7 @@ function renderRunsTab() {
     const sameConv = boundConv && r.conversation_id && r.conversation_id === boundConv;
     const ts = r.status === "running" ? fmtElapsed(r.elapsed_sec) || "运行中" : fmtRelTime(r.ended_at || r.started_at);
     const tags = [];
-    if (sameConv) tags.push('<span class="mtag conv-tag">当前对话</span>');
+    if (sameConv && (state.isGlobalView || state.showAllConversations)) tags.push('<span class="mtag conv-tag">当前对话</span>');
     if (r.repo_name) tags.push(`<span class="mtag">${escHtml(r.repo_name)}</span>`);
     if (r.model) tags.push(`<span class="mtag">${escHtml(r.model)}</span>`);
     if (r.effort) tags.push(`<span class="mtag">${escHtml(r.effort)}</span>`);
@@ -2078,12 +2104,12 @@ function renderRunsTab() {
     </button>`;
   };
 
-  const parts = ['<div class="runs-tab">'];
+  const parts = ['<div class="runs-tab">', scopeToggleHtml];
   if (running.length) {
     parts.push(`<div><div class="sec-hdr">进行中 <em>${running.length}</em></div><div class="run-list">${running.map(renderRow).join("")}</div></div>`);
   }
   if (others.length) {
-    parts.push(`<div><div class="sec-hdr">历史任务 <em>${others.length}</em></div><div class="run-list">${others.map(renderRow).join("")}</div></div>`);
+    parts.push(`<div><div class="sec-hdr">${state.showAllConversations || state.isGlobalView ? "历史任务" : "本对话任务"} <em>${others.length}</em></div><div class="run-list">${others.map(renderRow).join("")}</div></div>`);
   }
   parts.push("</div>");
   contentEl.innerHTML = parts.join("");
@@ -2262,9 +2288,12 @@ async function pollNow(forceRender = false) {
   try {
     const args = { include_docs: true };
     const b = state.binding;
+    const convOnly = !state.isGlobalView && !state.showAllConversations;
+    args.conversation_only = convOnly;
 
     if (state.userPinnedRun && state.selectedRunId) {
       args.run_id = state.selectedRunId;
+      if (convOnly && b.conversationId) args.conversation_id = b.conversationId;
     } else if (b.explicit) {
       if (b.runId) args.run_id = b.runId;
       if (b.eventsFile) args.events_file = b.eventsFile;
@@ -2272,7 +2301,7 @@ async function pollNow(forceRender = false) {
       if (b.workDir) args.work_dir = b.workDir;
       if (b.conversationId) args.conversation_id = b.conversationId;
       args.strict_binding = true;
-    } else {
+    } else if (!convOnly) {
       if (state.selectedRunId) args.run_id = state.selectedRunId;
       if (b.workDir) args.work_dir = b.workDir;
     }
@@ -2283,6 +2312,7 @@ async function pollNow(forceRender = false) {
 
     const runs = detail.runs || [];
     state.runs = runs;
+    if (typeof detail.all_runs_count === "number") state.allRunsCount = detail.all_runs_count;
 
     if (b.explicit && !b.conversationId && detail.run?.conversation_id) {
       b.conversationId = detail.run.conversation_id;
@@ -2422,6 +2452,27 @@ jumpBtnEl.addEventListener("click", () => {
 });
 
 contentEl.addEventListener("click", async (e) => {
+  if (e.target.closest("#browseAllRunsBtn")) {
+    state.showAllConversations = true;
+    state.lastRenderSig = "";
+    switchTab("runs");
+    pollNow(true);
+    return;
+  }
+
+  const scopeBtn = e.target.closest("[data-scope]");
+  if (scopeBtn) {
+    state.showAllConversations = scopeBtn.dataset.scope === "all";
+    if (!state.showAllConversations) {
+      state.userPinnedRun = false;
+      state.selectedRunId = state.binding.runId || "";
+    }
+    state.lastRenderSig = "";
+    state.lastStripSig = "";
+    pollNow(true);
+    return;
+  }
+
   const openRunBtn = e.target.closest("[data-open-run]");
   if (openRunBtn) { selectRun(openRunBtn.dataset.openRun, true); return; }
 
@@ -2523,6 +2574,7 @@ function applyConversationBinding(next) {
     if (next.conversationId) state.binding.conversationId = next.conversationId;
     state.binding.explicit = true;
     state.userPinnedRun = false;
+    if (!state.isGlobalView) state.showAllConversations = false;
   }
 
   if (targetChanged) {
@@ -2561,6 +2613,7 @@ app.ontoolresult = (result) => {
       conversationId: sc.boundConversationId || "",
     });
     if (Array.isArray(sc.runs)) state.runs = sc.runs;
+    if (typeof sc.allRunsCount === "number") state.allRunsCount = sc.allRunsCount;
   }
   pollNow(true);
 };
@@ -2571,6 +2624,8 @@ async function boot() {
   const caps = app.getHostCapabilities();
   state.canMessage = Boolean(caps?.message);
   state.canOpenLinks = Boolean(caps?.openLinks);
+  state.isGlobalView = !state.canMessage;
+  if (state.isGlobalView) state.showAllConversations = true;
   await pollNow(true);
 }
 
