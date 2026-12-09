@@ -4,6 +4,7 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>Codex Monitor</title>
+<!-- __HEAD_RUNTIME__ -->
   <style>
     /*
      * Codex Monitor — modeled on Antigravity's native Swarm pane design language:
@@ -12,16 +13,16 @@
      */
     :root {
       color-scheme: light;
-      --sw-bg: var(--color-background-secondary, #f7f7f8);
-      --sw-card: var(--color-background-primary, #ffffff);
-      --sw-secondary: var(--color-background-tertiary, #e6e7e9);
-      --sw-fg: var(--color-text-primary, #1d1f21);
-      --sw-fg-2: var(--color-text-secondary, #3d4348);
-      --sw-fg-muted: var(--color-text-secondary, #5d676f);
-      --sw-fg-faint: var(--color-text-tertiary, #9da5ab);
+      --sw-bg: var(--background, var(--color-background-secondary, #f7f7f8));
+      --sw-card: var(--card, var(--color-background-primary, #ffffff));
+      --sw-secondary: var(--secondary, var(--color-background-tertiary, #e6e7e9));
+      --sw-fg: var(--foreground, var(--color-text-primary, #1d1f21));
+      --sw-fg-2: color-mix(in srgb, var(--sw-fg) 78%, var(--sw-bg));
+      --sw-fg-muted: var(--muted-foreground, var(--color-text-secondary, #5d676f));
+      --sw-fg-faint: color-mix(in srgb, var(--sw-fg) 42%, var(--sw-bg));
 
-      --sw-primary: var(--color-text-info, var(--color-ring-primary, #007acc));
-      --sw-error: var(--color-text-danger, #cb3d3d);
+      --sw-primary: var(--primary, var(--color-text-info, var(--color-ring-primary, #007acc)));
+      --sw-error: var(--destructive, var(--color-text-danger, #cb3d3d));
       --sw-success: #63984f;
       --sw-warning: #bca136;
 
@@ -54,16 +55,16 @@
 
     :root[data-theme="dark"] {
       color-scheme: dark;
-      --sw-bg: var(--color-background-primary, #14161a);
-      --sw-card: var(--color-background-secondary, #1b1f26);
-      --sw-secondary: var(--color-background-tertiary, #252b34);
-      --sw-fg: var(--color-text-primary, #e6edf3);
-      --sw-fg-2: var(--color-text-secondary, #b3bcc6);
-      --sw-fg-muted: var(--color-text-secondary, #8d96a0);
-      --sw-fg-faint: var(--color-text-tertiary, #666f78);
+      --sw-bg: var(--background, var(--color-background-primary, #14161a));
+      --sw-card: var(--card, var(--color-background-secondary, #1b1f26));
+      --sw-secondary: var(--secondary, var(--color-background-tertiary, #252b34));
+      --sw-fg: var(--foreground, var(--color-text-primary, #e6edf3));
+      --sw-fg-2: color-mix(in srgb, var(--sw-fg) 80%, var(--sw-bg));
+      --sw-fg-muted: var(--muted-foreground, var(--color-text-secondary, #8d96a0));
+      --sw-fg-faint: color-mix(in srgb, var(--sw-fg) 44%, var(--sw-bg));
 
-      --sw-primary: var(--color-text-info, #60a5fa);
-      --sw-error: var(--color-text-danger, #f87171);
+      --sw-primary: var(--primary, var(--color-text-info, #60a5fa));
+      --sw-error: var(--destructive, var(--color-text-danger, #f87171));
       --sw-success: #7aae66;
       --sw-warning: #cab43e;
 
@@ -1089,13 +1090,55 @@
       flex-direction: column;
       align-items: center;
       gap: 6px;
-      padding: 48px 16px;
+      padding: 40px 16px;
       text-align: center;
       color: var(--sw-fg-muted);
       font-size: var(--text-sm);
     }
     .empty-title { color: var(--sw-fg); font-weight: 600; font-size: var(--text-base); }
-    .empty-hint { max-width: 340px; }
+    .empty-hint { max-width: 360px; }
+
+    .conv-picker {
+      width: 100%;
+      max-width: 440px;
+      margin-top: 14px;
+      text-align: left;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .conv-pick-row {
+      width: 100%;
+      border: 1px solid var(--sw-card-border);
+      background: var(--sw-card);
+      border-radius: var(--r-xl);
+      padding: 9px 12px;
+      text-align: left;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      transition: background-color 0.12s ease, border-color 0.12s ease;
+    }
+    .conv-pick-row:hover { background: var(--sw-hover); border-color: color-mix(in srgb, var(--sw-fg) 18%, transparent); }
+    .conv-pick-main { flex: 1 1 auto; min-width: 0; }
+    .conv-pick-title {
+      font-size: var(--text-sm);
+      font-weight: 600;
+      color: var(--sw-fg);
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .conv-pick-sub {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      margin-top: 3px;
+      font-size: var(--text-2xs);
+      color: var(--sw-fg-muted);
+    }
+    .mtag.conv-jump { cursor: pointer; }
+    .mtag.conv-jump:hover { background: var(--sw-press); color: var(--sw-fg); }
 
     .jump {
       position: fixed;
@@ -1186,7 +1229,8 @@
   <script type="module">
 /* __INLINE_EXT_APPS_SDK__ */
 
-const { App, applyDocumentTheme, applyHostStyleVariables, applyHostFonts } = __MCP_EXT_APPS__;
+const IS_SIDECAR = __CODEX_MONITOR_MODE__ === "sidecar";
+const { App, applyDocumentTheme, applyHostStyleVariables, applyHostFonts } = __MCP_EXT_APPS__ || {};
 
 const passthroughSchema = {
   "~standard": {
@@ -1196,11 +1240,13 @@ const passthroughSchema = {
   },
 };
 
-const app = new App({ name: "Codex Monitor", version: "1.3.0" }, {});
+const app = !IS_SIDECAR ? new App({ name: "Codex Monitor", version: "1.4.0" }, {}) : null;
 
 const state = {
   runs: [],
   allRunsCount: 0,
+  conversations: [],
+  workspaceUris: [],
   selectedRunId: "",
   isGlobalView: false,
   showAllConversations: false,
@@ -1234,6 +1280,7 @@ const state = {
   docRawMode: false,
   canMessage: false,
   canOpenLinks: false,
+  canToggleConv: false,
   autoFollowScroll: true,
   codeCopyStore: new Map(),
 };
@@ -1562,10 +1609,10 @@ function buildGroupLabelHtml(grp, isLiveTail) {
 }
 
 /* ============================================================================
-   Host Integration
+   Host Integration (Dual-mode: Native Sidecar UI & MCP App)
    ============================================================================ */
 function applyThemeContext(ctx) {
-  if (!ctx) return;
+  if (!ctx || IS_SIDECAR) return;
   if (ctx.theme) {
     applyDocumentTheme(ctx.theme);
     document.documentElement.setAttribute("data-theme", ctx.theme);
@@ -1574,20 +1621,88 @@ function applyThemeContext(ctx) {
   if (ctx.styles?.css?.fonts) applyHostFonts(ctx.styles.css.fonts);
 }
 
+function syncSidecarScheme() {
+  if (!IS_SIDECAR) return;
+  const probe = document.createElement("span");
+  probe.style.cssText = "position:absolute;visibility:hidden;color:var(--background, #f7f7f8)";
+  document.documentElement.appendChild(probe);
+  const c = getComputedStyle(probe).color;
+  probe.remove();
+  const nums = (c.match(/[\d.]+/g) || []).map(Number);
+  if (nums.length < 3) return;
+  const scale = c.startsWith("color(") ? 1 : 255;
+  const [r, g, b] = nums.slice(0, 3).map((v) => v / scale);
+  const dark = 0.2126 * r + 0.7152 * g + 0.0722 * b < 0.5;
+  document.documentElement.setAttribute("data-theme", dark ? "dark" : "light");
+  document.documentElement.style.colorScheme = dark ? "dark" : "light";
+}
+
+async function sidecarGetJson(path, paramsObj) {
+  const qs = new URLSearchParams();
+  for (const [k, v] of Object.entries(paramsObj || {})) {
+    if (v === undefined || v === null || v === "" || v === false) continue;
+    qs.set(k, v === true ? "1" : String(v));
+  }
+  const url = qs.toString() ? `${path}?${qs.toString()}` : path;
+  const fetcher = window.sidecar?.fetch ? window.sidecar.fetch.bind(window.sidecar) : fetch;
+  const res = await fetcher(url, { method: "GET" });
+  if (!res.ok) throw new Error(`${path}: ${res.status}`);
+  return res.json();
+}
+
+async function fetchRunDetailApi(args) {
+  if (IS_SIDECAR) {
+    const query = { ...args };
+    if (state.workspaceUris.length) query.workspace_uris = state.workspaceUris.join(",");
+    return sidecarGetJson("/api/run", query);
+  }
+  const res = await app.callServerTool({ name: "codex_monitor_get_run", arguments: args });
+  return res?.structuredContent || null;
+}
+
+async function fetchDiffApi(workDir, targetPath) {
+  const args = { work_dir: workDir };
+  if (targetPath && targetPath !== "__ALL__") args.rel_path = targetPath;
+  if (IS_SIDECAR) {
+    return sidecarGetJson("/api/diff", args);
+  }
+  const res = await app.callServerTool({ name: "codex_monitor_get_diff", arguments: args });
+  return res?.structuredContent || { diff: "" };
+}
+
 async function openNativeFile(uri, fallbackRelPath) {
   if (uri && uri.startsWith("file://")) {
-    try {
-      const res = await app.request(
-        { method: "com.google.antigravity/toggle-aux-pane", params: { tabType: "fileView", uri } },
-        passthroughSchema
-      );
-      if (!res?.isError) return;
-    } catch {}
+    if (IS_SIDECAR && window.sidecar?.ui?.toggleAuxPane) {
+      try {
+        window.sidecar.ui.toggleAuxPane({ tabType: "fileView", uri });
+        return;
+      } catch {}
+    } else if (app) {
+      try {
+        const res = await app.request(
+          { method: "com.google.antigravity/toggle-aux-pane", params: { tabType: "fileView", uri } },
+          passthroughSchema
+        );
+        if (!res?.isError) return;
+      } catch {}
+    }
   }
   if (fallbackRelPath) {
     switchTab("diff");
     state.selectedDiffPath = fallbackRelPath;
     await fetchDiff(fallbackRelPath);
+  }
+}
+
+async function sendReviewMessage(prompt) {
+  if (IS_SIDECAR) {
+    if (window.sidecar?.agent?.sendMessage) {
+      await window.sidecar.agent.sendMessage(prompt);
+    }
+    return;
+  }
+  if (app && state.canMessage) {
+    await app.sendMessage({ role: "user", content: [{ type: "text", text: prompt }] });
   }
 }
 
@@ -1688,6 +1803,9 @@ function computeTabSig(detail) {
     return JSON.stringify([
       "conv",
       r?.run_id, r?.status, r?.events_bytes, r?.pending,
+      state.binding.conversationId,
+      state.allRunsCount,
+      (state.conversations || []).map((c) => [c.conversation_id, c.latest_task_name, c.running_count, c.total_count]),
       items.length, last?.id, last?.status, last?.output?.length,
       p?.todo_items?.length, p?.todo_items?.filter((t) => t.completed).length,
       state.search,
@@ -1808,12 +1926,35 @@ function renderConversation() {
 
   if (!run) {
     const canBrowseAll = !state.isGlobalView && !state.showAllConversations && state.allRunsCount > 0;
+    const convShort = state.binding.conversationId ? state.binding.conversationId.slice(0, 8) : "";
+    const showConvPicker = !IS_SIDECAR && !state.isGlobalView && !state.binding.conversationId && state.conversations.length > 0;
+    const pickerHtml = showConvPicker
+      ? `<div class="conv-picker">
+          <div class="sec-hdr">选择要绑定的对话 <em>${state.conversations.length}</em></div>
+          ${state.conversations.slice(0, 6).map((c) => `
+            <button class="conv-pick-row" data-bind-conv="${escHtml(c.conversation_id)}">
+              ${c.running_count > 0 ? '<span class="spin-ring"></span>' : `<span class="st-dot ${escHtml(c.latest_status || "completed")}"></span>`}
+              <div class="conv-pick-main">
+                <div class="conv-pick-title">${escHtml(c.latest_task_name)}</div>
+                <div class="conv-pick-sub">
+                  <span class="mtag">${escHtml(c.short_id)}</span>
+                  ${c.repo_name ? `<span>${escHtml(c.repo_name)}</span>` : ""}
+                  <span>${c.running_count > 0 ? `${c.running_count} 进行中 · ` : ""}共 ${c.total_count} 个任务</span>
+                </div>
+              </div>
+            </button>`).join("")}
+        </div>`
+      : "";
     contentEl.innerHTML = `<div class="empty">
       <div class="empty-title">${state.isGlobalView ? "暂无 Codex 任务记录" : "当前对话尚未派发 Codex 任务"}</div>
+      ${convShort ? `<span class="mtag">对话 ${escHtml(convShort)}</span>` : ""}
       <div class="empty-hint">${state.isGlobalView
         ? "在任意对话中使用 <code>/codex-worker</code> 派发任务后，所有对话的记录都会汇总在这里。"
-        : "在本对话中使用 <code>/codex-worker</code> 派发任务后，此侧边栏会自动绑定并仅展示本对话的进度与变更。"}</div>
-      ${canBrowseAll ? `<button class="ghost-btn filled" id="browseAllRunsBtn" style="margin-top:8px;">浏览全机历史任务 (${state.allRunsCount})</button>` : ""}
+        : IS_SIDECAR
+        ? "已自动绑定当前对话；在此对话使用 <code>/codex-worker</code> 派发任务后会自动展示实时进度。"
+        : "在本对话使用 <code>/codex-worker</code> 派发任务后会自动绑定；或从下方直接选择需要查看的对话。"}</div>
+      ${pickerHtml}
+      ${canBrowseAll ? `<button class="ghost-btn filled" id="browseAllRunsBtn" style="margin-top:10px;">浏览全机历史任务 (${state.allRunsCount})</button>` : ""}
     </div>`;
     return;
   }
@@ -1979,7 +2120,15 @@ function renderRunsTab() {
     const sameConv = boundConv && r.conversation_id && r.conversation_id === boundConv;
     const ts = r.status === "running" ? fmtElapsed(r.elapsed_sec) || "运行中" : fmtRelTime(r.ended_at || r.started_at);
     const tags = [];
-    if (sameConv && (state.isGlobalView || state.showAllConversations)) tags.push('<span class="mtag conv-tag">当前对话</span>');
+    if (sameConv && (state.isGlobalView || state.showAllConversations)) {
+      tags.push('<span class="mtag conv-tag">当前对话</span>');
+    } else if (r.conversation_id && (state.isGlobalView || state.showAllConversations)) {
+      if (state.canToggleConv) {
+        tags.push(`<span class="mtag conv-jump" data-jump-conv="${escHtml(r.conversation_id)}" title="跳转到对话 ${escHtml(r.conversation_id)}">↗ ${escHtml(r.conversation_id.slice(0, 8))}</span>`);
+      } else {
+        tags.push(`<span class="mtag">${escHtml(r.conversation_id.slice(0, 8))}</span>`);
+      }
+    }
     if (r.repo_name) tags.push(`<span class="mtag">${escHtml(r.repo_name)}</span>`);
     if (r.model) tags.push(`<span class="mtag">${escHtml(r.model)}</span>`);
     if (r.effort) tags.push(`<span class="mtag">${escHtml(r.effort)}</span>`);
@@ -2150,10 +2299,7 @@ async function fetchDiff(targetPath) {
   state.diffLoading = true;
   if (state.activeTab === "diff") renderCurrentTab(true);
   try {
-    const args = { work_dir: workDir };
-    if (targetPath && targetPath !== "__ALL__") args.rel_path = targetPath;
-    const res = await app.callServerTool({ name: "codex_monitor_get_diff", arguments: args });
-    state.diffCache = res?.structuredContent || { diff: "" };
+    state.diffCache = await fetchDiffApi(workDir, targetPath);
   } catch (e) {
     state.diffCache = { diff: `加载失败: ${e?.message || e}` };
   } finally {
@@ -2198,19 +2344,19 @@ async function pollNow(forceRender = false) {
       if (b.taskName) args.task_name = b.taskName;
       if (b.workDir) args.work_dir = b.workDir;
       if (b.conversationId) args.conversation_id = b.conversationId;
-      args.strict_binding = true;
+      if (!IS_SIDECAR && (b.eventsFile || b.taskName)) args.strict_binding = true;
     } else if (!convOnly) {
       if (state.selectedRunId) args.run_id = state.selectedRunId;
       if (b.workDir) args.work_dir = b.workDir;
     }
 
-    const res = await app.callServerTool({ name: "codex_monitor_get_run", arguments: args });
-    const detail = res?.structuredContent;
+    const detail = await fetchRunDetailApi(args);
     if (!detail) return;
 
     const runs = detail.runs || [];
     state.runs = runs;
     if (typeof detail.all_runs_count === "number") state.allRunsCount = detail.all_runs_count;
+    if (Array.isArray(detail.conversations)) state.conversations = detail.conversations;
 
     if (b.explicit && !b.conversationId && detail.run?.conversation_id) {
       b.conversationId = detail.run.conversation_id;
@@ -2243,13 +2389,13 @@ async function pollNow(forceRender = false) {
 
     if (detail.run?.run_id) {
       state.selectedRunId = detail.run.run_id;
-      if (b.explicit && !detail.run.pending && !state.userPinnedRun) b.runId = detail.run.run_id;
+      if (!IS_SIDECAR && b.explicit && !detail.run.pending && !state.userPinnedRun) b.runId = detail.run.run_id;
     }
     state.detail = detail;
     renderCurrentTab(forceRender);
 
     const isRunning = detail.run?.status === "running";
-    scheduleNextPoll(isRunning ? 1500 : 5000);
+    scheduleNextPoll(isRunning ? 1500 : 4000);
   } catch {
     scheduleNextPoll(3500);
   } finally {
@@ -2289,7 +2435,9 @@ runStripEl.addEventListener("click", (e) => {
 
 backBoundBtnEl.addEventListener("click", () => {
   state.userPinnedRun = false;
+  if (IS_SIDECAR) state.binding.runId = "";
   state.selectedRunId = state.binding.runId || "";
+  state.showAllConversations = false;
   state.expandedGroups.clear();
   state.expandedCmds.clear();
   state.selectedDiffPath = "__ALL__";
@@ -2316,7 +2464,7 @@ reviewBtnEl.addEventListener("click", async () => {
   const prompt = run.status === "failed"
     ? `Codex 任务 ${run.task_name} 执行失败，请读取 ${run.events_file || run.summary_file} 并检查工作区状态，帮我定位原因。`
     : `Codex 任务 ${run.task_name} 已完成，请按 codex-worker Stage 4 检查 git diff、读取 ${run.summary_file || run.events_file} 并运行验收测试。`;
-  try { await app.sendMessage({ role: "user", content: [{ type: "text", text: prompt }] }); } catch {}
+  try { await sendReviewMessage(prompt); } catch {}
 });
 
 searchToggleBtnEl.addEventListener("click", () => {
@@ -2354,6 +2502,30 @@ jumpBtnEl.addEventListener("click", () => {
 });
 
 contentEl.addEventListener("click", async (e) => {
+  const jumpConvEl = e.target.closest("[data-jump-conv]");
+  if (jumpConvEl) {
+    e.preventDefault();
+    e.stopPropagation();
+    const cid = jumpConvEl.dataset.jumpConv;
+    if (cid && window.sidecar?.ui?.toggleConversation) {
+      window.sidecar.ui.toggleConversation(cid);
+    }
+    return;
+  }
+
+  const bindConvBtn = e.target.closest("[data-bind-conv]");
+  if (bindConvBtn) {
+    const cid = bindConvBtn.dataset.bindConv;
+    if (cid) {
+      applyConversationBinding({ conversationId: cid });
+      state.showAllConversations = false;
+      state.lastRenderSig = "";
+      state.lastStripSig = "";
+      pollNow(true);
+    }
+    return;
+  }
+
   if (e.target.closest("#browseAllRunsBtn")) {
     state.showAllConversations = true;
     state.lastRenderSig = "";
@@ -2491,41 +2663,76 @@ function applyConversationBinding(next) {
   }
 }
 
-app.onhostcontextchanged = (ctx) => applyThemeContext(ctx);
+if (!IS_SIDECAR && app) {
+  app.onhostcontextchanged = (ctx) => applyThemeContext(ctx);
 
-app.ontoolinput = ({ arguments: args }) => {
-  if (!args) return;
-  applyConversationBinding({
-    workDir: args.work_dir || "",
-    eventsFile: args.events_file || "",
-    taskName: args.task_name || "",
-    runId: args.run_id || "",
-    conversationId: args.conversation_id || "",
-  });
-};
+  app.ontoolinput = ({ arguments: args }) => {
+    if (!args) return;
+    applyConversationBinding({
+      workDir: args.work_dir || "",
+      eventsFile: args.events_file || "",
+      taskName: args.task_name || "",
+      runId: args.run_id || "",
+      conversationId: args.conversation_id || "",
+    });
+  };
 
-app.ontoolresult = (result) => {
-  const sc = result?.structuredContent;
-  if (sc) {
-    if (typeof sc.allRunsCount === "number") state.allRunsCount = sc.allRunsCount;
-    if (sc.explicitTarget) {
-      applyConversationBinding({
-        workDir: sc.boundWorkDir || "",
-        eventsFile: sc.boundEventsFile || "",
-        taskName: sc.boundTaskName || "",
-        runId: sc.boundRunId || "",
-        conversationId: sc.boundConversationId || "",
-      });
-      if (Array.isArray(sc.runs)) state.runs = sc.runs;
-    } else if (!state.isGlobalView && !state.showAllConversations && !state.binding.explicit) {
-      state.runs = [];
-      state.detail = null;
+  app.ontoolresult = (result) => {
+    const sc = result?.structuredContent;
+    if (sc) {
+      if (typeof sc.allRunsCount === "number") state.allRunsCount = sc.allRunsCount;
+      if (Array.isArray(sc.conversations)) state.conversations = sc.conversations;
+      if (sc.explicitTarget) {
+        applyConversationBinding({
+          workDir: sc.boundWorkDir || "",
+          eventsFile: sc.boundEventsFile || "",
+          taskName: sc.boundTaskName || "",
+          runId: sc.boundRunId || "",
+          conversationId: sc.boundConversationId || "",
+        });
+        if (Array.isArray(sc.runs)) state.runs = sc.runs;
+      } else if (!state.isGlobalView && !state.showAllConversations && !state.binding.explicit) {
+        state.runs = [];
+        state.detail = null;
+      }
     }
-  }
-  pollNow(true);
-};
+    pollNow(true);
+  };
+} else if (IS_SIDECAR) {
+  window.addEventListener("message", (event) => {
+    if (event.data?.type === "theme-change") {
+      requestAnimationFrame(syncSidecarScheme);
+    }
+  });
+}
 
 async function boot() {
+  if (IS_SIDECAR) {
+    syncSidecarScheme();
+    const params = new URLSearchParams(window.location.search);
+    const convId = window.sidecar?.conversationId || params.get("conversationId") || "";
+    if (convId) {
+      state.binding.conversationId = convId;
+      state.binding.explicit = true;
+      state.isGlobalView = false;
+      state.showAllConversations = false;
+    } else {
+      state.isGlobalView = true;
+      state.showAllConversations = true;
+    }
+    state.canMessage = Boolean(window.sidecar?.agent?.sendMessage && convId);
+    state.canOpenLinks = false;
+    state.canToggleConv = Boolean(window.sidecar?.ui?.toggleConversation);
+    if (window.sidecar?.onWorkspaceChange) {
+      window.sidecar.onWorkspaceChange((uris) => {
+        state.workspaceUris = Array.isArray(uris) ? uris : [];
+        pollNow(false);
+      });
+    }
+    await pollNow(true);
+    return;
+  }
+
   await app.connect();
   applyThemeContext(app.getHostContext());
   const caps = app.getHostCapabilities();
@@ -2537,7 +2744,7 @@ async function boot() {
 }
 
 boot().catch((err) => {
-  contentEl.innerHTML = `<div class="alert-card error">连接 MCP Host 失败: ${escHtml(err?.message || err)}</div>`;
+  contentEl.innerHTML = `<div class="alert-card error">连接 Host 失败: ${escHtml(err?.message || err)}</div>`;
 });
   </script>
 </body>

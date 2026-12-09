@@ -4,6 +4,7 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>Codex Monitor</title>
+
   <style>
     /*
      * Codex Monitor — modeled on Antigravity's native Swarm pane design language:
@@ -12,16 +13,16 @@
      */
     :root {
       color-scheme: light;
-      --sw-bg: var(--color-background-secondary, #f7f7f8);
-      --sw-card: var(--color-background-primary, #ffffff);
-      --sw-secondary: var(--color-background-tertiary, #e6e7e9);
-      --sw-fg: var(--color-text-primary, #1d1f21);
-      --sw-fg-2: var(--color-text-secondary, #3d4348);
-      --sw-fg-muted: var(--color-text-secondary, #5d676f);
-      --sw-fg-faint: var(--color-text-tertiary, #9da5ab);
+      --sw-bg: var(--background, var(--color-background-secondary, #f7f7f8));
+      --sw-card: var(--card, var(--color-background-primary, #ffffff));
+      --sw-secondary: var(--secondary, var(--color-background-tertiary, #e6e7e9));
+      --sw-fg: var(--foreground, var(--color-text-primary, #1d1f21));
+      --sw-fg-2: color-mix(in srgb, var(--sw-fg) 78%, var(--sw-bg));
+      --sw-fg-muted: var(--muted-foreground, var(--color-text-secondary, #5d676f));
+      --sw-fg-faint: color-mix(in srgb, var(--sw-fg) 42%, var(--sw-bg));
 
-      --sw-primary: var(--color-text-info, var(--color-ring-primary, #007acc));
-      --sw-error: var(--color-text-danger, #cb3d3d);
+      --sw-primary: var(--primary, var(--color-text-info, var(--color-ring-primary, #007acc)));
+      --sw-error: var(--destructive, var(--color-text-danger, #cb3d3d));
       --sw-success: #63984f;
       --sw-warning: #bca136;
 
@@ -54,16 +55,16 @@
 
     :root[data-theme="dark"] {
       color-scheme: dark;
-      --sw-bg: var(--color-background-primary, #14161a);
-      --sw-card: var(--color-background-secondary, #1b1f26);
-      --sw-secondary: var(--color-background-tertiary, #252b34);
-      --sw-fg: var(--color-text-primary, #e6edf3);
-      --sw-fg-2: var(--color-text-secondary, #b3bcc6);
-      --sw-fg-muted: var(--color-text-secondary, #8d96a0);
-      --sw-fg-faint: var(--color-text-tertiary, #666f78);
+      --sw-bg: var(--background, var(--color-background-primary, #14161a));
+      --sw-card: var(--card, var(--color-background-secondary, #1b1f26));
+      --sw-secondary: var(--secondary, var(--color-background-tertiary, #252b34));
+      --sw-fg: var(--foreground, var(--color-text-primary, #e6edf3));
+      --sw-fg-2: color-mix(in srgb, var(--sw-fg) 80%, var(--sw-bg));
+      --sw-fg-muted: var(--muted-foreground, var(--color-text-secondary, #8d96a0));
+      --sw-fg-faint: color-mix(in srgb, var(--sw-fg) 44%, var(--sw-bg));
 
-      --sw-primary: var(--color-text-info, #60a5fa);
-      --sw-error: var(--color-text-danger, #f87171);
+      --sw-primary: var(--primary, var(--color-text-info, #60a5fa));
+      --sw-error: var(--destructive, var(--color-text-danger, #f87171));
       --sw-success: #7aae66;
       --sw-warning: #cab43e;
 
@@ -1089,13 +1090,55 @@
       flex-direction: column;
       align-items: center;
       gap: 6px;
-      padding: 48px 16px;
+      padding: 40px 16px;
       text-align: center;
       color: var(--sw-fg-muted);
       font-size: var(--text-sm);
     }
     .empty-title { color: var(--sw-fg); font-weight: 600; font-size: var(--text-base); }
-    .empty-hint { max-width: 340px; }
+    .empty-hint { max-width: 360px; }
+
+    .conv-picker {
+      width: 100%;
+      max-width: 440px;
+      margin-top: 14px;
+      text-align: left;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .conv-pick-row {
+      width: 100%;
+      border: 1px solid var(--sw-card-border);
+      background: var(--sw-card);
+      border-radius: var(--r-xl);
+      padding: 9px 12px;
+      text-align: left;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      transition: background-color 0.12s ease, border-color 0.12s ease;
+    }
+    .conv-pick-row:hover { background: var(--sw-hover); border-color: color-mix(in srgb, var(--sw-fg) 18%, transparent); }
+    .conv-pick-main { flex: 1 1 auto; min-width: 0; }
+    .conv-pick-title {
+      font-size: var(--text-sm);
+      font-weight: 600;
+      color: var(--sw-fg);
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .conv-pick-sub {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      margin-top: 3px;
+      font-size: var(--text-2xs);
+      color: var(--sw-fg-muted);
+    }
+    .mtag.conv-jump { cursor: pointer; }
+    .mtag.conv-jump:hover { background: var(--sw-press); color: var(--sw-fg); }
 
     .jump {
       position: fixed;
@@ -1184,6 +1227,7 @@
   </div>
 
   <script type="module">
+const __CODEX_MONITOR_MODE__ = "mcp";
 const __MCP_EXT_APPS__ = (() => {
 var TB=Object.defineProperty;var SB=($)=>$;function AB($,v){this[$]=SB.bind(null,v)}var zv=($,v)=>{for(var D in v)TB($,D,{get:v[D],enumerable:!0,configurable:!0,set:AB.bind(v,D)})};var{create:ZB,defineProperty:Vg,getOwnPropertyDescriptor:LB,getOwnPropertyNames:EB,getPrototypeOf:VB}=Object,kB=Object.prototype.hasOwnProperty,L9=($,v)=>()=>(v||$((v={exports:{}}).exports,v),v.exports),E9=($,v)=>{let D={};for(var g in $)Vg(D,g,{get:$[g],enumerable:!0});if(v)Vg(D,Symbol.toStringTag,{value:"Module"});return D},RB=($,v,D,g)=>{if(v&&typeof v==="object"||typeof v==="function"){for(var I=EB(v),_=0,N=I.length,b;_<N;_++)if(b=I[_],!kB.call($,b)&&b!==D)Vg($,b,{get:((U)=>v[U]).bind(null,b),enumerable:!(g=LB(v,b))||g.enumerable})}return $},V9=($,v,D)=>(D=$!=null?ZB(VB($)):{},RB(v||!$||!$.__esModule?Vg(D,"default",{value:$,enumerable:!0}):D,$));var CB=new Set(["https://json-schema.org/draft/2019-09/schema","http://json-schema.org/draft/2019-09/schema"]);function k9($){return typeof $==="string"&&CB.has($.replace(/#$/,""))}var Q={};zv(Q,{xor:()=>n8,xid:()=>W8,withParser:()=>MN,void:()=>y8,validateAsync:()=>R_,validate:()=>k_,uuidv7:()=>D8,uuidv6:()=>_8,uuidv4:()=>I8,uuid:()=>v8,util:()=>w,url:()=>t4,uppercase:()=>V4,unknown:()=>x,union:()=>E,undefined:()=>f8,ulid:()=>X8,uint64:()=>C8,uint32:()=>V8,tuple:()=>WQ,trim:()=>u4,treeifyError:()=>LU,transform:()=>Zb,toZod:()=>H_,toUpperCase:()=>l4,toLowerCase:()=>i4,toJSONSchema:()=>Z6,templateLiteral:()=>$G,symbol:()=>x8,superRefine:()=>xQ,success:()=>o8,stringbool:()=>UG,stringFormat:()=>q8,string:()=>X,strictObject:()=>l8,startsWith:()=>R4,slugify:()=>n4,size:()=>M6,setErrorMap:()=>_z,set:()=>d8,safeParseAsync:()=>lW,safeParse:()=>JD,safeEncodeAsync:()=>cW,safeEncode:()=>dW,safeDecodeAsync:()=>tW,safeDecode:()=>pW,registry:()=>qN,regexes:()=>d$,regex:()=>L4,refine:()=>CQ,record:()=>L,readonly:()=>LQ,property:()=>sN,properties:()=>x4,promise:()=>vG,prettifyError:()=>EU,preprocess:()=>Pv,prefault:()=>PQ,positive:()=>tN,pipe:()=>Nb,partialRecord:()=>m8,parseAsync:()=>iW,parse:()=>uW,overwrite:()=>a$,output:()=>OG,optional:()=>C,object:()=>G,number:()=>S,nullish:()=>t8,nullable:()=>XD,null:()=>Jv,normalize:()=>y4,nonpositive:()=>aN,nonoptional:()=>wQ,nonnegative:()=>eN,never:()=>Ab,negative:()=>oN,nativeEnum:()=>p8,nanoid:()=>b8,nan:()=>a8,multipleOf:()=>yv,minSize:()=>bv,minLength:()=>Hv,mime:()=>f4,meta:()=>NG,memoizer:()=>o_,maxSize:()=>uv,maxLength:()=>T6,map:()=>r8,mac:()=>G8,lte:()=>u$,lt:()=>gv,lowercase:()=>E4,looseRecord:()=>h8,looseObject:()=>u,locales:()=>vD,literal:()=>P,length:()=>S6,lazy:()=>cv,ksuid:()=>Q8,keyof:()=>i8,jwt:()=>w8,json:()=>JG,iso:()=>p$,ipv6:()=>B8,ipv4:()=>Y8,invertCodec:()=>s8,intersection:()=>e$,int64:()=>R8,int32:()=>E8,int:()=>gb,instanceof:()=>bG,input:()=>KG,includes:()=>k4,iban:()=>P8,httpUrl:()=>g8,hostname:()=>M8,hex:()=>T8,hash:()=>A8,guid:()=>$8,gte:()=>i$,gt:()=>Nv,globalRegistry:()=>j$,getErrorMap:()=>Dz,getDiscriminatedOption:()=>M0,function:()=>IG,fromJSONSchema:()=>GG,formatError:()=>V_,float64:()=>L8,float32:()=>Z8,flattenError:()=>E_,file:()=>c8,exactOptional:()=>zQ,enum:()=>l,endsWith:()=>C4,encodeAsync:()=>hW,encode:()=>nW,emoji:()=>N8,email:()=>Jb,e164:()=>H8,discriminatedUnion:()=>pv,describe:()=>gG,deepPartial:()=>jG,decodeAsync:()=>rW,decode:()=>mW,date:()=>u8,custom:()=>DG,currencyCode:()=>S8,cuid2:()=>J8,cuid:()=>U8,creditCard:()=>F8,core:()=>Fv,config:()=>N$,compile:()=>X2,coerce:()=>FD,codec:()=>e8,clone:()=>a,cidrv6:()=>z8,cidrv4:()=>j8,check:()=>_G,catch:()=>TQ,boolean:()=>k,bigint:()=>k8,base64url:()=>O8,base64:()=>K8,array:()=>H,any:()=>Sb,_function:()=>IG,_default:()=>HQ,_ZodString:()=>bb,ZodXor:()=>bQ,ZodXID:()=>jb,ZodVoid:()=>gQ,ZodUnknown:()=>_Q,ZodUnion:()=>GD,ZodUndefined:()=>$Q,ZodUUID:()=>Uv,ZodURL:()=>WD,ZodULID:()=>Bb,ZodType:()=>h,ZodTuple:()=>XQ,ZodTransform:()=>jQ,ZodTemplateLiteral:()=>EQ,ZodSymbol:()=>sW,ZodSuccess:()=>qQ,ZodStringFormat:()=>$$,ZodString:()=>c4,ZodSet:()=>YQ,ZodRecord:()=>d4,ZodRealError:()=>R$,ZodReadonly:()=>ZQ,ZodPromise:()=>kQ,ZodPreprocess:()=>AQ,ZodPrefault:()=>FQ,ZodPipe:()=>jD,ZodOptional:()=>BD,ZodObject:()=>YD,ZodNumberFormat:()=>V6,ZodNumber:()=>o4,ZodNullable:()=>KQ,ZodNull:()=>vQ,ZodNonOptional:()=>Eb,ZodNever:()=>DQ,ZodNanoID:()=>Qb,ZodNaN:()=>SQ,ZodMap:()=>QQ,ZodMAC:()=>oW,ZodLiteral:()=>GQ,ZodLazy:()=>VQ,ZodKSUID:()=>zb,ZodJWT:()=>Mb,ZodIssueCode:()=>uQ,ZodIntersection:()=>JQ,ZodInstanceOf:()=>fQ,ZodISOTime:()=>rv,ZodISODuration:()=>dv,ZodISODateTime:()=>mv,ZodISODate:()=>hv,ZodIPv6:()=>Ob,ZodIPv4:()=>Kb,ZodIBAN:()=>eW,ZodGUID:()=>Xb,ZodFunction:()=>RQ,ZodFirstPartyTypeKind:()=>yQ,ZodFile:()=>BQ,ZodExactOptional:()=>Lb,ZodError:()=>$z,ZodEnum:()=>p4,ZodEmoji:()=>Wb,ZodEmail:()=>Ub,ZodE164:()=>qb,ZodDiscriminatedUnion:()=>UQ,ZodDefault:()=>OQ,ZodDate:()=>QD,ZodCustomStringFormat:()=>E6,ZodCustom:()=>KD,ZodCreditCard:()=>aW,ZodCompileUnsupportedError:()=>c,ZodCompileAsyncError:()=>Dv,ZodCodec:()=>zD,ZodCatch:()=>MQ,ZodCUID2:()=>Gb,ZodCUID:()=>Yb,ZodCIDRv6:()=>Fb,ZodCIDRv4:()=>Hb,ZodBoolean:()=>a4,ZodBigIntFormat:()=>Tb,ZodBigInt:()=>e4,ZodBase64URL:()=>wb,ZodBase64:()=>Pb,ZodArray:()=>NQ,ZodAny:()=>IQ,TimePrecision:()=>K2,NEVER:()=>L_,INVALID:()=>T$,$output:()=>D2,$input:()=>g2,$brand:()=>TU});var Fv={};zv(Fv,{withParser:()=>MN,version:()=>RJ,validateURL:()=>gN,validateAsync:()=>R_,validate:()=>k_,util:()=>w,urlProtocolOk:()=>bN,urlHostnameOk:()=>NN,treeifyError:()=>LU,toZod:()=>H_,toJSONSchema:()=>Z6,toDotPath:()=>d9,stripTabAndNewline:()=>i_,standardProps:()=>DN,safeParseAsync:()=>F5,safeParse:()=>H5,safeEncodeAsync:()=>E5,safeEncode:()=>Z5,safeDecodeAsync:()=>V5,safeDecode:()=>L5,registry:()=>qN,regexes:()=>d$,processSchema:()=>s,process:()=>s,prettifyError:()=>EU,parseURLObject:()=>YY,parseAsync:()=>ug,parse:()=>yg,meta:()=>c2,mergeValues:()=>T4,memoizer:()=>o_,locales:()=>vD,isValidJWT:()=>YN,isValidIPv6:()=>l_,isValidIBAN:()=>QN,isValidCreditCard:()=>WN,isValidCIDRv6:()=>UN,isValidBase64URL:()=>XN,isValidBase64:()=>n_,isRecursiveSchema:()=>PN,isBackEdge:()=>wN,initializeContext:()=>iv,handleUnrepresentable:()=>J$,globalRegistry:()=>j$,globalConfig:()=>Q$,getDiscriminatedOption:()=>M0,formatError:()=>V_,flattenError:()=>E_,finalize:()=>nv,extractDefs:()=>lv,encodeAsync:()=>S5,encode:()=>M5,describe:()=>p2,decodeAsync:()=>A5,decode:()=>T5,createToJSONSchemaMethod:()=>a2,createStandardJSONSchemaMethod:()=>m4,config:()=>N$,compileFn:()=>TN,compile:()=>X2,clone:()=>a,canParseURL:()=>iJ,base64urlCharset:()=>m_,base64Charset:()=>JN,_xor:()=>Tj,_xid:()=>uN,_void:()=>y2,_uuidv7:()=>kN,_uuidv6:()=>VN,_uuidv4:()=>EN,_uuid:()=>LN,_url:()=>ID,_uppercase:()=>V4,_unknown:()=>x2,_union:()=>Mj,_undefined:()=>k2,_ulid:()=>yN,_uint64:()=>E2,_uint32:()=>M2,_tuple:()=>Zj,_trim:()=>u4,_transform:()=>xj,_toUpperCase:()=>l4,_toLowerCase:()=>i4,_templateLiteral:()=>rj,_symbol:()=>V2,_superRefine:()=>d2,_success:()=>lj,_stringbool:()=>t2,_stringFormat:()=>A6,_string:()=>Y2,_startsWith:()=>R4,_slugify:()=>n4,_size:()=>M6,_set:()=>Vj,_safeParseAsync:()=>w4,_safeParse:()=>P4,_safeEncodeAsync:()=>dg,_safeEncode:()=>hg,_safeDecodeAsync:()=>pg,_safeDecode:()=>rg,_regex:()=>L4,_refine:()=>r2,_record:()=>Lj,_readonly:()=>hj,_property:()=>sN,_properties:()=>x4,_promise:()=>pj,_positive:()=>tN,_pipe:()=>mj,_parseAsync:()=>F4,_parse:()=>H4,_overwrite:()=>a$,_optional:()=>fj,_number:()=>O2,_nullable:()=>yj,_null:()=>R2,_normalize:()=>y4,_nonpositive:()=>aN,_nonoptional:()=>ij,_nonnegative:()=>eN,_never:()=>f2,_negative:()=>oN,_nativeEnum:()=>Rj,_nanoid:()=>CN,_nan:()=>l2,_multipleOf:()=>yv,_minSize:()=>bv,_minLength:()=>Hv,_min:()=>i$,_mime:()=>f4,_maxSize:()=>uv,_maxLength:()=>T6,_max:()=>u$,_map:()=>Ej,_mac:()=>B2,_lte:()=>u$,_lt:()=>gv,_lowercase:()=>E4,_literal:()=>Cj,_length:()=>S6,_lazy:()=>dj,_ksuid:()=>iN,_jwt:()=>cN,_isoTime:()=>gD,_isoDuration:()=>ND,_isoDateTime:()=>_D,_isoDate:()=>DD,_ipv6:()=>nN,_ipv4:()=>lN,_intersection:()=>Aj,_int64:()=>L2,_int32:()=>q2,_int:()=>F2,_includes:()=>k4,_iban:()=>z2,_guid:()=>ZN,_gte:()=>i$,_gt:()=>Nv,_float64:()=>w2,_float32:()=>P2,_file:()=>m2,_enum:()=>kj,_endsWith:()=>C4,_encodeAsync:()=>ng,_encode:()=>ig,_emoji:()=>RN,_email:()=>AN,_e164:()=>pN,_discriminatedUnion:()=>Sj,_default:()=>uj,_decodeAsync:()=>mg,_decode:()=>lg,_date:()=>u2,_custom:()=>h2,_cuid2:()=>fN,_cuid:()=>xN,_creditCard:()=>j2,_coercedString:()=>G2,_coercedNumber:()=>H2,_coercedDate:()=>i2,_coercedBoolean:()=>S2,_coercedBigint:()=>Z2,_cidrv6:()=>hN,_cidrv4:()=>mN,_check:()=>CY,_catch:()=>nj,_boolean:()=>T2,_bigint:()=>A2,_base64url:()=>dN,_base64:()=>rN,_array:()=>n2,_any:()=>C2,ZodCompileUnsupportedError:()=>c,ZodCompileAsyncError:()=>Dv,URL_UNPARSEABLE:()=>u_,URL_BAD_FORMAT:()=>uJ,TimePrecision:()=>K2,NEVER:()=>L_,JSONSchemaGenerator:()=>yW,JSONSchema:()=>aY,INVALID:()=>T$,Doc:()=>M4,$output:()=>D2,$input:()=>g2,$constructor:()=>z,$brand:()=>TU,$ZodXor:()=>q0,$ZodXID:()=>pJ,$ZodVoid:()=>O0,$ZodUnknown:()=>z0,$ZodUnion:()=>r_,$ZodUndefined:()=>G0,$ZodUUID:()=>fJ,$ZodURL:()=>lJ,$ZodULID:()=>dJ,$ZodType:()=>m,$ZodTuple:()=>jN,$ZodTransform:()=>R0,$ZodTemplateLiteral:()=>r0,$ZodSymbol:()=>Y0,$ZodSuccess:()=>i0,$ZodStringFormat:()=>e,$ZodString:()=>F6,$ZodSet:()=>L0,$ZodRegistry:()=>N2,$ZodRecord:()=>A0,$ZodRealError:()=>k$,$ZodReadonly:()=>h0,$ZodPromise:()=>p0,$ZodPreprocess:()=>m0,$ZodPrefault:()=>y0,$ZodPipe:()=>KN,$ZodOptional:()=>zN,$ZodObjectJIT:()=>w0,$ZodObject:()=>jY,$ZodNumberFormat:()=>W0,$ZodNumber:()=>GN,$ZodNullable:()=>x0,$ZodNull:()=>B0,$ZodNonOptional:()=>u0,$ZodNever:()=>K0,$ZodNanoID:()=>mJ,$ZodNaN:()=>n0,$ZodMap:()=>Z0,$ZodMAC:()=>v0,$ZodLiteral:()=>V0,$ZodLazy:()=>p_,$ZodKSUID:()=>cJ,$ZodJWT:()=>J0,$ZodIntersection:()=>S0,$ZodISOTime:()=>aJ,$ZodISODuration:()=>eJ,$ZodISODateTime:()=>tJ,$ZodISODate:()=>oJ,$ZodIPv6:()=>$0,$ZodIPv4:()=>sJ,$ZodIBAN:()=>U0,$ZodGUID:()=>xJ,$ZodFunction:()=>d0,$ZodFile:()=>k0,$ZodExactOptional:()=>C0,$ZodError:()=>ZU,$ZodEnum:()=>E0,$ZodEncodeError:()=>O6,$ZodEmoji:()=>nJ,$ZodEmail:()=>yJ,$ZodE164:()=>N0,$ZodDiscriminatedUnion:()=>T0,$ZodDefault:()=>f0,$ZodDate:()=>H0,$ZodCyclicError:()=>a0,$ZodCustomStringFormat:()=>X0,$ZodCustom:()=>c0,$ZodCreditCard:()=>b0,$ZodCodec:()=>d_,$ZodCheckUpperCase:()=>TJ,$ZodCheckStringFormat:()=>q4,$ZodCheckStartsWith:()=>AJ,$ZodCheckSizeEquals:()=>HJ,$ZodCheckRegex:()=>qJ,$ZodCheckProperty:()=>LJ,$ZodCheckProperties:()=>EJ,$ZodCheckOverwrite:()=>kJ,$ZodCheckNumberFormat:()=>jJ,$ZodCheckMultipleOf:()=>BJ,$ZodCheckMinSize:()=>OJ,$ZodCheckMinLength:()=>PJ,$ZodCheckMimeType:()=>VJ,$ZodCheckMaxSize:()=>KJ,$ZodCheckMaxLength:()=>FJ,$ZodCheckLowerCase:()=>MJ,$ZodCheckLessThan:()=>eg,$ZodCheckLengthEquals:()=>wJ,$ZodCheckIncludes:()=>SJ,$ZodCheckGreaterThan:()=>sg,$ZodCheckEndsWith:()=>ZJ,$ZodCheckBigIntFormat:()=>zJ,$ZodCheck:()=>v$,$ZodCatch:()=>l0,$ZodCUID2:()=>rJ,$ZodCUID:()=>hJ,$ZodCIDRv6:()=>_0,$ZodCIDRv4:()=>I0,$ZodBoolean:()=>h_,$ZodBigIntFormat:()=>Q0,$ZodBigInt:()=>BN,$ZodBase64URL:()=>g0,$ZodBase64:()=>D0,$ZodAsyncError:()=>y$,$ZodArray:()=>P0,$ZodAny:()=>j0});var w={};zv(w,{unwrapMessage:()=>Y4,uint8ArrayToHex:()=>U5,uint8ArrayToBase64url:()=>N5,uint8ArrayToBase64:()=>i9,toZod:()=>H_,stringifyPrimitive:()=>q,slugify:()=>KU,sizeCaps:()=>K4,shallowClone:()=>P_,safeExtend:()=>sB,required:()=>I5,rawShape:()=>z4,randomString:()=>dB,propertyKeyTypes:()=>w_,promiseAllObject:()=>rB,primitiveTypes:()=>HU,prefixIssues:()=>E$,pick:()=>oB,partial:()=>v5,parsedType:()=>M,own:()=>xv,optionalKeys:()=>FU,omit:()=>aB,objectClone:()=>lB,numKeys:()=>pB,nullish:()=>kg,normalizeParams:()=>A,mergeDefs:()=>o$,merge:()=>$5,members:()=>wU,jsonStringifyReplacer:()=>B4,joinValues:()=>O,issue:()=>O4,isPlainObject:()=>h$,isObject:()=>z6,installLazyProp:()=>Y5,hide:()=>Z_,hexToUint8Array:()=>b5,getSizableOrigin:()=>S_,getParsedType:()=>cB,getLengthableOrigin:()=>A_,getEnumValues:()=>G4,getElementAtPath:()=>hB,floatSafeRemainder:()=>F_,finalizeIssue:()=>V$,extend:()=>eB,explicitlyAborted:()=>PU,escapeRegex:()=>r$,esc:()=>q$,derived:()=>J5,defineLazyInternal:()=>d,defineLazy:()=>zU,createTransparentProxy:()=>tB,constantCatch:()=>qU,codePointLength:()=>K6,cloneDef:()=>mB,clone:()=>a,cleanRegex:()=>Ov,cleanEnum:()=>D5,captureStackTrace:()=>Rg,cached:()=>j4,base64urlToUint8Array:()=>g5,base64ToUint8Array:()=>u9,attachSchema:()=>T_,assignProp:()=>B$,assertNotEqual:()=>fB,assertNever:()=>uB,assertIs:()=>yB,assertEqual:()=>xB,assert:()=>iB,allowsEval:()=>OU,aborted:()=>M$,NUMBER_FORMAT_RANGES:()=>q_,Class:()=>l9,CONSTANT_CATCH:()=>xg,BIGINT_FORMAT_RANGES:()=>M_});function xB($){return $}function fB($){return $}function H_(){return($)=>$}function yB($){}function uB($){throw Error("Unexpected value in exhaustive check")}function iB($){}function G4($){let v=Object.values($).filter((g)=>typeof g==="number");return Object.entries($).filter(([g,I])=>v.indexOf(+g)===-1).map(([g,I])=>I)}function O($,v="|"){return $.map((D)=>q(D)).join(v)}function B4($,v){if(typeof v==="bigint")return v.toString();return v}class C9{constructor($){this._getter=$,this._value=void 0}get value(){let $=this._getter;if($!==void 0)this._value=$(),this._getter=void 0;return this._value}}function j4($){return new C9($)}function kg($){return $===null||$===void 0}function Ov($){let v=$.startsWith("^")?1:0,D=$.endsWith("$")?$.length-1:$.length;return $.slice(v,D)}function F_($,v){let D=$/v,g=Math.round(D),I=4*Number.EPSILON*Math.max(Math.abs(D),1);if(Math.abs(D-g)<I)return 0;return D-g}var R9=Symbol("evaluating");function zU($,v,D){let g=void 0;Object.defineProperty($,v,{get(){if(g===R9)return;if(g===void 0)g=R9,g=D();return g},set(I){Object.defineProperty($,v,{value:I})},configurable:!0})}function lB($){return Object.create(Object.getPrototypeOf($),Object.getOwnPropertyDescriptors($))}function B$($,v,D){Object.defineProperty($,v,{value:D,writable:!0,enumerable:!0,configurable:!0})}function z4($){let v=Object.getOwnPropertyDescriptor($,"shape");return v?.get?v.get.raw:v?.value}function Kv($){return z4($._zod.def)??$._zod.def.shape}function x9($,v,D){Object.defineProperty($,v,{get(){let g=D();return B$(this,v,g),g},enumerable:!0,configurable:!0})}function f9($,v,D){if(v in $)B$($,v,D);else $[v]=D}function j6($,v,D,g){let I=Kv(v);for(let _ of D){let N=Object.getOwnPropertyDescriptor(I,_);if(!N.enumerable)continue;if(N.get)x9($,_,()=>{let b=v._zod.def.shape[_];return g?g(b,_):b});else f9($,_,g?g(N.value,_):N.value)}}function nB($,v){for(let D of Reflect.ownKeys(v)){let g=Object.getOwnPropertyDescriptor(v,D);if(!g.enumerable)continue;if(g.get)x9($,D,()=>v[D]);else f9($,D,g.value)}}function o$(...$){let v={};for(let D of $){let g=Object.getOwnPropertyDescriptors(D);Object.assign(v,g)}return Object.defineProperties({},v)}function mB($){return o$($._zod.def)}function hB($,v){if(!v)return $;return v.reduce((D,g)=>D?.[g],$)}function rB($){let v=Object.keys($),D=v.map((g)=>$[g]);return Promise.all(D).then((g)=>{let I={};for(let _=0;_<v.length;_++)I[v[_]]=g[_];return I})}function dB($=10){let D="";for(let g=0;g<$;g++)D+="abcdefghijklmnopqrstuvwxyz"[Math.floor(Math.random()*26)];return D}function q$($){return JSON.stringify($)}function KU($){return $.toLowerCase().trim().replace(/[^\w\s-]/g,"").replace(/[\s_-]+/g,"-").replace(/^-+|-+$/g,"")}var Rg="captureStackTrace"in Error?Error.captureStackTrace:(...$)=>{};function z6($){return typeof $==="object"&&$!==null&&!Array.isArray($)}var OU=j4(()=>{if(Q$.jitless)return!1;if(typeof navigator<"u"&&navigator?.userAgent?.includes("Cloudflare"))return!1;try{return new Function(""),!0}catch($){return!1}});function h$($){if(z6($)===!1)return!1;let v=$.constructor;if(v===void 0)return!0;if(typeof v!=="function")return!0;let D=v.prototype;if(z6(D)===!1)return!1;if(Object.prototype.hasOwnProperty.call(D,"isPrototypeOf")===!1)return!1;return!0}function P_($){if(h$($))return{...$};if(Array.isArray($))return[...$];if($ instanceof Map)return new Map($);if($ instanceof Set)return new Set($);return $}function pB($){let v=0;for(let D in $)if(Object.prototype.hasOwnProperty.call($,D))v++;return v}var cB=($)=>{let v=typeof $;switch(v){case"undefined":return"undefined";case"string":return"string";case"number":return Number.isNaN($)?"nan":"number";case"boolean":return"boolean";case"function":return"function";case"bigint":return"bigint";case"symbol":return"symbol";case"object":if(Array.isArray($))return"array";if($===null)return"null";if($.then&&typeof $.then==="function"&&$.catch&&typeof $.catch==="function")return"promise";if(typeof Map<"u"&&$ instanceof Map)return"map";if(typeof Set<"u"&&$ instanceof Set)return"set";if(typeof Date<"u"&&$ instanceof Date)return"date";if(typeof File<"u"&&$ instanceof File)return"file";return"object";default:throw Error(`Unknown data type: ${v}`)}},w_=new Set(["string","number","symbol"]),HU=new Set(["string","number","bigint","boolean","symbol","undefined"]);function r$($){return $.replace(/[.*+?^${}()|[\]\\]/g,"\\$&")}function a($,v,D){let g=new $._zod.constr(v??$._zod.def);if(!v||D?.parent)g._zod.parent=$;return g}function A($){let v=$;if(!v)return{};if(typeof v==="string")return{error:()=>v};if(v?.message!==void 0){if(v?.error!==void 0)throw Error("Cannot specify both `message` and `error` params");v.error=v.message}if(delete v.message,typeof v.error==="string")return{...v,error:()=>v.error};return v}function tB($){let v;return new Proxy({},{get(D,g,I){return v??(v=$()),Reflect.get(v,g,I)},set(D,g,I,_){return v??(v=$()),Reflect.set(v,g,I,_)},has(D,g){return v??(v=$()),Reflect.has(v,g)},deleteProperty(D,g){return v??(v=$()),Reflect.deleteProperty(v,g)},ownKeys(D){return v??(v=$()),Reflect.ownKeys(v)},getOwnPropertyDescriptor(D,g){return v??(v=$()),Reflect.getOwnPropertyDescriptor(v,g)},defineProperty(D,g,I){return v??(v=$()),Reflect.defineProperty(v,g,I)}})}function q($){if(typeof $==="bigint")return $.toString()+"n";if(typeof $==="string")return`"${$}"`;return`${$}`}function FU($){return Object.keys($).filter((v)=>{return $[v]._zod.optin!==void 0&&$[v]._zod.optout==="optional"})}var q_=(()=>({safeint:[Number.MIN_SAFE_INTEGER,Number.MAX_SAFE_INTEGER],int32:[-2147483648,2147483647],uint32:[0,4294967295],float32:[-340282346638528860000000000000000000000,340282346638528860000000000000000000000],float64:[-Number.MAX_VALUE,Number.MAX_VALUE]}))(),M_={int64:[BigInt("-9223372036854775808"),BigInt("9223372036854775807")],uint64:[BigInt(0),BigInt("18446744073709551615")]};function oB($,v){let D=$._zod.def,g=D.checks;if(g&&g.length>0)throw Error(".pick() cannot be used on object schemas containing refinements");let _={};return j6(_,$,Cg($,v)),a($,o$(D,{shape:_,checks:[]}))}function Cg($,v){let D=Kv($),g=[];for(let I of Reflect.ownKeys(v)){if(!Object.getOwnPropertyDescriptor(D,I)?.enumerable)throw Error(`Unrecognized key: "${String(I)}"`);if(v[I])g.push(I)}return g}function aB($,v){let D=$._zod.def,g=D.checks;if(g&&g.length>0)throw Error(".omit() cannot be used on object schemas containing refinements");let _=new Set(Cg($,v)),N={};return j6(N,$,Reflect.ownKeys(Kv($)).filter((b)=>!_.has(b))),a($,o$(D,{shape:N,checks:[]}))}function eB($,v){if(!h$(v))throw Error("Invalid input to extend: expected a plain object");let D=$._zod.def.checks;if(D&&D.length>0){let I=Kv($);for(let _ of Reflect.ownKeys(v))if(Object.getOwnPropertyDescriptor(I,_)!==void 0)throw Error("Cannot overwrite keys on object schemas containing refinements. Use `.safeExtend()` instead.")}return a($,o$($._zod.def,{shape:y9($,v)}))}function y9($,v){let D={};return j6(D,$,Reflect.ownKeys(Kv($))),nB(D,v),D}function sB($,v){if(!h$(v))throw Error("Invalid input to safeExtend: expected a plain object");return a($,o$($._zod.def,{shape:y9($,v)}))}function $5($,v){if(!v?._zod?.def)throw Error("Invalid input to merge: expected an object schema. To merge a plain shape, use `.extend()`.");if($._zod.def.checks?.length)throw Error(".merge() cannot be used on object schemas containing refinements. Use .safeExtend() instead.");let D={};j6(D,$,Reflect.ownKeys(Kv($))),j6(D,v,Reflect.ownKeys(Kv(v)));let g=o$($._zod.def,{shape:D,get catchall(){return v._zod.def.catchall},checks:v._zod.def.checks??[]});return a($,g)}function v5($,v,D,g="partial"){let _=v._zod.def.checks;if(_&&_.length>0)throw Error(`.${g}() cannot be used on object schemas containing refinements`);let b=D?new Set(Cg(v,D)):void 0,U={};return j6(U,v,Reflect.ownKeys(Kv(v)),$&&((J,W)=>b&&!b.has(W)?J:new $({type:"optional",innerType:J}))),a(v,o$(v._zod.def,{shape:U,checks:[]}))}function I5($,v,D){let g=D?new Set(Cg(v,D)):void 0,I={};return j6(I,v,Reflect.ownKeys(Kv(v)),(_,N)=>g&&!g.has(N)?_:new $({type:"nonoptional",innerType:_})),a(v,o$(v._zod.def,{shape:I}))}function M$($,v=0){if($.aborted===!0)return!0;for(let D=v;D<$.issues.length;D++)if($.issues[D]?.continue!==!0)return!0;return!1}function PU($,v=0){if($.aborted===!0)return!0;for(let D=v;D<$.issues.length;D++)if($.issues[D]?.continue===!1)return!0;return!1}function E$($,v){return v.map((D)=>{var g;return(g=D).path??(g.path=[]),D.path.unshift($),D})}function Y4($){return typeof $==="string"?$:$?.message}function K4($){let v=[];for(let D of $??[]){let g=D._zod.def;if(!/_(length|size)$|_equals$/.test(g.check))break;let I=g.maximum??g.length??g.size;if(I>=0)v.push([I,D])}return v}function T_($,v,D){var g;for(let I=v;I<$.length;I++)(g=$[I]).schema??(g.schema=D)}function V$($,v,D){var g;let I=$.inst?._zod?.traits;if(I?.has("$ZodType"))if(I.has("$ZodCheck"))(g=$).schema??(g.schema=$.inst);else $.schema=$.inst;let _=$.schema!==$.inst?$.schema?._zod.def?.error:void 0,N=$.message?$.message:Y4($.inst?._zod.def?.error?.($))??Y4(_?.($))??Y4(v?.error?.($))??Y4(D.customError?.($))??Y4(D.localeError?.($))??"Invalid input",b={};for(let U of Object.keys($)){if(U==="inst"||U==="schema"||U==="continue"||U==="input"||U==="__proto__")continue;b[U]=$[U]}if(b.path??(b.path=[]),b.message=N,v?.reportInput)b.input=$.input;return b}function S_($){if($ instanceof Set)return"set";if($ instanceof Map)return"map";if($ instanceof File)return"file";return"unknown"}var _5=/[\uD800-\uDBFF]/;function K6($){let v=$.length;if(!_5.test($))return v;let D=v;for(let g=0;g<v-1;g++)if(($.charCodeAt(g)&64512)===55296&&($.charCodeAt(g+1)&64512)===56320)D--,g++;return D}function A_($){if(Array.isArray($))return"array";if(typeof $==="string")return"string";return"unknown"}function M($){let v=typeof $;switch(v){case"number":return Number.isNaN($)?"nan":"number";case"object":{if($===null)return"null";if(Array.isArray($))return"array";let D=$;if(D&&Object.getPrototypeOf(D)!==Object.prototype&&"constructor"in D&&D.constructor)return D.constructor.name}}return v}function O4(...$){let[v,D,g]=$;if(typeof v==="string")return{message:v,code:"custom",input:D,inst:g};return{...v}}function D5($){return Object.entries($).filter(([v,D])=>{return Number.isNaN(Number.parseInt(v,10))}).map((v)=>v[1])}function u9($){let v=atob($),D=new Uint8Array(v.length);for(let g=0;g<v.length;g++)D[g]=v.charCodeAt(g);return D}function i9($){let v="";for(let D=0;D<$.length;D++)v+=String.fromCharCode($[D]);return btoa(v)}function g5($){let v=$.replace(/-/g,"+").replace(/_/g,"/"),D="=".repeat((4-v.length%4)%4);return u9(v+D)}function N5($){return i9($).replace(/\+/g,"-").replace(/\//g,"_").replace(/=/g,"")}function b5($){let v=$.replace(/^0x/,"");if(v.length%2!==0)throw Error("Invalid hex string length");let D=new Uint8Array(v.length/2);for(let g=0;g<v.length;g+=2)D[g/2]=Number.parseInt(v.slice(g,g+2),16);return D}function U5($){return Array.from($).map((v)=>v.toString(16).padStart(2,"0")).join("")}class l9{constructor(...$){}}function wU($,v){for(let D in v){let g=Object.getOwnPropertyDescriptor(v,D);if(g.get)Object.defineProperty($,D,{...g,enumerable:!1});else X5($,D,g.value)}}function xv($,v,D,g=!0){return Object.defineProperty($,v,{configurable:!0,writable:!0,enumerable:g,value:D}),D}function Z_($,v,D){return xv($,v,D,!1)}function J5($,v){for(let D in $){let g=$[D];Object.defineProperty(v,D,{configurable:!0,enumerable:!0,get(){return xv(this,D,g(this))},set(I){xv(this,D,I)}})}return v}function X5($,v,D){Object.defineProperty($,v,{configurable:!0,get(){return this==null?D:xv(this,v,D.bind(this))},set(g){xv(this,v,g)}})}function W5($,v){let D=Object.getPrototypeOf($);return v in D?void 0:D}var jU,Cv=!1,Q5={configurable:!0,get(){Cv=!0;return}};function d($,v,D){let g=Object.getPrototypeOf($._zod);if(v in g&&jU!==$._zod){jU=void 0;return}jU=$._zod,Object.defineProperty(g,v,{configurable:!0,get(){Object.defineProperty(this,v,Q5);let I=Cv;Cv=!1;try{let _=D(this);if(Cv)delete this[v];else Object.defineProperty(this,v,{configurable:!0,writable:!0,value:_});return Cv=Cv||I,_}catch(_){throw delete this[v],Cv=Cv||I,_}},set(I){Object.defineProperty(this,v,{configurable:!0,writable:!0,value:I})}})}function Y5($,v,D,g){let I=W5($,v);if(!I)return;Object.defineProperty(I,v,{configurable:!0,get(){let _={configurable:!0,writable:!0,enumerable:g,value:void 0};return Object.defineProperty(this,v,_),_.value=D(this),Object.defineProperty(this,v,_),_.value},set(_){Object.defineProperty(this,v,{configurable:!0,writable:!0,enumerable:g,value:_})}})}var xg="~constantCatch";function qU($){let v=()=>$;return v[xg]=!0,v}var n9,L_=Object.freeze({status:"aborted"}),MU={value:void 0,enumerable:!1},m9="captureStackTrace"in Error?Error:null;function G5($){let v=m9;if(v){let D=v.stackTraceLimit;if(typeof D==="number"){try{v.stackTraceLimit=0}catch{return m9=null,new $}try{return new $}finally{v.stackTraceLimit=D}}}return new $}function z($,v,D,g){let I={};function _(B){this.def=B,this.constr=Y,this.traits=new Set}_.prototype=I;let N=D,b=N&&new WeakSet;function U(B,j){if(!B._zod){MU.value=new _(j);try{Object.defineProperty(B,"_zod",MU)}finally{MU.value=void 0}}else if(B._zod.traits.has($))return;if(B._zod.traits.add($),v(B,j),b){let F=Object.getPrototypeOf(B),T=B._zod.constr.prototype,V=F;while(V&&V!==T)V=Object.getPrototypeOf(V);let Z=V??F;if(!b.has(Z))b.add(Z),wU(Z,N)}let K=Y.prototype;for(let F in K){if(!Object.prototype.hasOwnProperty.call(K,F))continue;if(!(F in B))B[F]=K[F].bind(B)}}let J=g?.Parent??Object;class W extends J{}Object.defineProperty(W,"name",{value:$});function Y(B){let j=g?.Parent?G5(W):this;U(j,B);let K=j._zod.deferred;if(K){for(let T of K)T();j._zod.deferred=void 0}let F=globalThis.__zod_globalConfig?.postProcessor;if(F)F(j);return j}return Object.defineProperty(Y,"init",{value:U}),Object.defineProperty(Y,Symbol.hasInstance,{value:(B)=>{if(g?.Parent&&B instanceof g.Parent)return!0;return B?._zod?.traits?.has($)}}),Object.defineProperty(Y,"name",{value:$}),Y}var TU=Symbol("zod_brand");class y$ extends Error{constructor(){super("Encountered Promise during synchronous parse. Use .parseAsync() instead.")}}class O6 extends Error{constructor($){super(`Encountered unidirectional transform during encode: ${$}`);this.name="ZodEncodeError"}}(n9=globalThis).__zod_globalConfig??(n9.__zod_globalConfig={});var Q$=globalThis.__zod_globalConfig;function N$($){if($)Object.assign(Q$,$);return Q$}function B5(){let $=this._zod;return $.message??($.message=JSON.stringify($.def,B4,2)),$.message}function j5($){this._zod.message=$}var z5={get:B5,set:j5,enumerable:!0,configurable:!0},AU={value:void 0,enumerable:!1},h9=new WeakSet([Object.prototype,Error.prototype]),r9=($,v)=>{$.name="$ZodError",AU.value=v,Object.defineProperty($,"issues",AU),AU.value=void 0,Object.defineProperty($,"message",z5);let D=Object.getPrototypeOf($);if(!h9.has(D))h9.add(D),Object.defineProperty(D,"toString",{configurable:!0,enumerable:!1,get(){let g=()=>this.message;return Object.defineProperty(this,"toString",{value:g,configurable:!0,writable:!0}),g},set(g){Object.defineProperty(this,"toString",{value:g,configurable:!0,writable:!0})}})},ZU=z("$ZodError",r9),k$=z("$ZodError",r9,void 0,{Parent:Error});function K5($,v,D){if(!Object.prototype.hasOwnProperty.call($,v))if(v==="__proto__")Object.defineProperty($,v,{value:D(),writable:!0,enumerable:!0,configurable:!0});else $[v]=D();return $[v]}function E_($,v=(D)=>D.message){let D={},g=[];for(let I of $.issues)if(I.path.length>0)K5(D,I.path[0],()=>[]).push(v(I));else g.push(v(I));return{formErrors:g,fieldErrors:D}}function V_($,v=(D)=>D.message){let D={_errors:[]},g=(I,_=[])=>{for(let N of I.issues)if(N.code==="invalid_union"&&N.errors.length)N.errors.map((b)=>g({issues:b},[..._,...N.path]));else if(N.code==="invalid_key")g({issues:N.issues},[..._,...N.path]);else if(N.code==="invalid_element")g({issues:N.issues},[..._,...N.path]);else{let b=[..._,...N.path];if(b.length===0)D._errors.push(v(N));else{let U=D,J=0;while(J<b.length){let W=b[J],Y=J===b.length-1;if(W==="_errors"){if(Y)U._errors.push(v(N));J++;continue}if(!Object.prototype.hasOwnProperty.call(U,W))Object.defineProperty(U,W,{value:{_errors:[]},enumerable:!0,writable:!0,configurable:!0});let B=U[W];if(Y)B._errors.push(v(N));U=B,J++}}}};return g($),D}function LU($,v=(D)=>D.message){let D={errors:[]},g=(I,_=[])=>{var N;for(let b of I.issues)if(b.code==="invalid_union"&&b.errors.length)b.errors.map((U)=>g({issues:U},[..._,...b.path]));else if(b.code==="invalid_key")g({issues:b.issues},[..._,...b.path]);else if(b.code==="invalid_element")g({issues:b.issues},[..._,...b.path]);else{let U=[..._,...b.path];if(U.length===0){D.errors.push(v(b));continue}let J=D,W=0;while(W<U.length){let Y=U[W],B=W===U.length-1;if(typeof Y==="string"){if(J.properties??(J.properties={}),!Object.prototype.hasOwnProperty.call(J.properties,Y))Object.defineProperty(J.properties,Y,{value:{errors:[]},enumerable:!0,writable:!0,configurable:!0});J=J.properties[Y]}else J.items??(J.items=[]),(N=J.items)[Y]??(N[Y]={errors:[]}),J=J.items[Y];if(B)J.errors.push(v(b));W++}}};return g($),D}function d9($){let v=[],D=$.map((g)=>typeof g==="object"?g.key:g);for(let g of D)if(typeof g==="number")v.push(`[${g}]`);else if(typeof g==="symbol")v.push(`[${JSON.stringify(String(g))}]`);else if(/[^\w$]/.test(g))v.push(`[${JSON.stringify(g)}]`);else{if(v.length)v.push(".");v.push(g)}return v.join("")}function EU($){let v=[],D=[...$.issues].sort((g,I)=>(g.path??[]).length-(I.path??[]).length);for(let g of D)if(v.push(`✖ ${g.message}`),g.path?.length)v.push(`  → at ${d9(g.path)}`);return v.join(`
 `)}function fg($,v){return{callee:v?.callee??$,Err:v?.Err}}var H4=($)=>{let v=(D,g,I,_)=>{let N=I?{...I,async:!1}:{async:!1},b=D._zod.run({value:g,issues:[]},N);if(b instanceof Promise)throw new y$;if(b.issues.length){let U=new(_?.Err??$)(b.issues.map((J)=>V$(J,N,N$())));throw Rg(U,_?.callee??v),U}return b.value};return v},yg=H4(k$),F4=($)=>{let v=async(D,g,I,_)=>{let N=I?{...I,async:!0}:{async:!0},b=D._zod.run({value:g,issues:[]},N);if(b instanceof Promise)b=await b;if(b.issues.length){let U=new(_?.Err??$)(b.issues.map((J)=>V$(J,N,N$())));throw Rg(U,_?.callee??v),U}return b.value};return v},ug=F4(k$),P4=($)=>(v,D,g)=>{let I=g?{...g,async:!1}:{async:!1},_=v._zod.run({value:D,issues:[]},I);if(_ instanceof Promise)throw new y$;return _.issues.length?p9($,_.issues,I):{success:!0,data:_.value}},H5=P4(k$);function p9($,v,D){let g;return{success:!1,get error(){if(!g)g=new $(v.map((I)=>V$(I,D,N$()))),v=void 0,D=void 0;return g},set error(I){g=I,v=void 0,D=void 0}}}var w4=($)=>async(v,D,g)=>{let I=g?{...g,async:!0}:{async:!0},_=v._zod.run({value:D,issues:[]},I);if(_ instanceof Promise)_=await _;return _.issues.length?p9($,_.issues,I):{success:!0,data:_.value}},F5=w4(k$),P5=Symbol.for("zod.compile.invalid"),w5=Symbol.for("zod.compile.fallback"),k_=($,v,D)=>{let g=$._zod.bag.validator;if(g!==void 0){if(g(v)!==P5)return!0;if(g.definite===!0&&D===void 0)return!1}return q5($,v,D)};function q5($,v,D){let g=D?{...D,async:!1,abortEarly:!0}:{async:!1,abortEarly:!0},I=$._zod.bag.fallbackRun,_;if(I)g[w5]=!0,_=I({value:v,issues:[]},g);else _=$._zod.run({value:v,issues:[]},g);if(_ instanceof Promise)throw new y$;return _.issues.length===0}var R_=async($,v,D)=>{let g=D?{...D,async:!0,abortEarly:!0}:{async:!0,abortEarly:!0},I=$._zod.run({value:v,issues:[]},g);if(I instanceof Promise)I=await I;return I.issues.length===0},ig=($)=>{let v=H4($),D=(g,I,_,N)=>{let b=_?{..._,direction:"backward"}:{direction:"backward"};return v(g,I,b,fg(D,N))};return D},M5=ig(k$),lg=($)=>{let v=H4($),D=(g,I,_,N)=>{return v(g,I,_,fg(D,N))};return D},T5=lg(k$),ng=($)=>{let v=F4($),D=async(g,I,_,N)=>{let b=_?{..._,direction:"backward"}:{direction:"backward"};return await v(g,I,b,fg(D,N))};return D},S5=ng(k$),mg=($)=>{let v=F4($),D=async(g,I,_,N)=>{return await v(g,I,_,fg(D,N))};return D},A5=mg(k$),hg=($)=>(v,D,g)=>{let I=g?{...g,direction:"backward"}:{direction:"backward"};return P4($)(v,D,I)},Z5=hg(k$),rg=($)=>(v,D,g)=>{return P4($)(v,D,g)},L5=rg(k$),dg=($)=>async(v,D,g)=>{let I=g?{...g,direction:"backward"}:{direction:"backward"};return w4($)(v,D,I)},E5=dg(k$),pg=($)=>async(v,D,g)=>{return w4($)(v,D,g)},V5=pg(k$);var d$={};zv(d$,{xid:()=>xU,uuid7:()=>x5,uuid6:()=>C5,uuid4:()=>R5,uuid:()=>H6,uppercase:()=>WJ,unicodeEmail:()=>c9,undefined:()=>JJ,ulid:()=>CU,time:()=>IJ,string:()=>gJ,sha512_hex:()=>v3,sha512_base64url:()=>_3,sha512_base64:()=>I3,sha384_hex:()=>e5,sha384_base64url:()=>$3,sha384_base64:()=>s5,sha256_hex:()=>t5,sha256_base64url:()=>a5,sha256_base64:()=>o5,sha1_hex:()=>d5,sha1_base64url:()=>c5,sha1_base64:()=>p5,rfc5322Email:()=>y5,number:()=>_v,null:()=>UJ,nanoidOfLength:()=>uU,nanoid:()=>yU,md5_hex:()=>m5,md5_base64url:()=>r5,md5_base64:()=>h5,mac:()=>dU,lowercase:()=>XJ,ksuid:()=>fU,ipv6:()=>rU,ipv4:()=>hU,integer:()=>x_,idnEmail:()=>u5,iban:()=>tg,httpProtocol:()=>C_,html5Email:()=>f5,hostname:()=>aU,hex:()=>QJ,guid:()=>lU,extendedDuration:()=>k5,emoji:()=>mU,email:()=>nU,e164:()=>sU,duration:()=>iU,domain:()=>eU,datetime:()=>_J,date:()=>vJ,currencyCode:()=>$J,cuid2:()=>RU,cuid:()=>kU,creditCard:()=>cg,cidrv6:()=>cU,cidrv4:()=>pU,browserEmail:()=>i5,boolean:()=>bJ,bigint:()=>NJ,base64url:()=>oU,base64:()=>tU,anyString:()=>DJ});var kU=/^[cC][0-9a-z]{6,}$/,RU=/^[0-9a-z]+$/,CU=/^[0-7][0-9A-HJKMNP-TV-Za-hjkmnp-tv-z]{25}$/,xU=/^[0-9a-vA-V]{20}$/,fU=/^[A-Za-z0-9]{27}$/,yU=/^[a-zA-Z0-9_-]{21}$/;function uU($){return new RegExp(`^[a-zA-Z0-9_-]{${$}}$`)}var iU=/^P(?:(\d+W)|(?!.*W)(?=\d|T\d)(\d+Y)?(\d+M)?(\d+D)?(T(?=\d)(\d+H)?(\d+M)?(\d+([.,]\d+)?S)?)?)$/,k5=/^[-+]?P(?!$)(?:(?:[-+]?\d+Y)|(?:[-+]?\d+[.,]\d+Y$))?(?:(?:[-+]?\d+M)|(?:[-+]?\d+[.,]\d+M$))?(?:(?:[-+]?\d+W)|(?:[-+]?\d+[.,]\d+W$))?(?:(?:[-+]?\d+D)|(?:[-+]?\d+[.,]\d+D$))?(?:T(?=[\d+-])(?:(?:[-+]?\d+H)|(?:[-+]?\d+[.,]\d+H$))?(?:(?:[-+]?\d+M)|(?:[-+]?\d+[.,]\d+M$))?(?:[-+]?\d+(?:[.,]\d+)?S)?)??$/,lU=/^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$/,H6=($)=>{if(!$)return/^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$/;return new RegExp(`^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-${$}[0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12})$`)},R5=H6(4),C5=H6(6),x5=H6(7),nU=/^(?:[A-Za-z0-9_'+\-]+\.)*[A-Za-z0-9_'+\-]*[A-Za-z0-9_+-]@(?:[A-Za-z0-9][A-Za-z0-9\-]*\.)+[A-Za-z]{2,}$/,f5=/^[a-zA-Z0-9.!#$%&'*+/=?^_`{|}~-]+@[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?(?:\.[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?)*$/,y5=/^(([^<>()\[\]\\.,;:\s@"]+(\.[^<>()\[\]\\.,;:\s@"]+)*)|(".+"))@((\[[0-9]{1,3}\.[0-9]{1,3}\.[0-9]{1,3}\.[0-9]{1,3}])|(([a-zA-Z\-0-9]+\.)+[a-zA-Z]{2,}))$/,c9=/^[^\s@"]{1,64}@[^\s@]{1,255}$/u,u5=c9,i5=/^[a-zA-Z0-9.!#$%&'*+/=?^_`{|}~-]+@[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?(?:\.[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?)*$/,l5="^(?=[\\s\\S]*[\\p{Extended_Pictographic}\\p{Regional_Indicator}\\u20E3])[\\p{Extended_Pictographic}\\p{Emoji_Component}]+$";function mU(){return new RegExp(l5,"u")}var hU=/^(?:(?:25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9][0-9]|[0-9])\.){3}(?:25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9][0-9]|[0-9])$/,rU=/^(([0-9a-fA-F]{1,4}:){7}[0-9a-fA-F]{1,4}|([0-9a-fA-F]{1,4}:){1,7}:|([0-9a-fA-F]{1,4}:){1,6}:[0-9a-fA-F]{1,4}|([0-9a-fA-F]{1,4}:){1,5}(:[0-9a-fA-F]{1,4}){1,2}|([0-9a-fA-F]{1,4}:){1,4}(:[0-9a-fA-F]{1,4}){1,3}|([0-9a-fA-F]{1,4}:){1,3}(:[0-9a-fA-F]{1,4}){1,4}|([0-9a-fA-F]{1,4}:){1,2}(:[0-9a-fA-F]{1,4}){1,5}|[0-9a-fA-F]{1,4}:((:[0-9a-fA-F]{1,4}){1,6})|:((:[0-9a-fA-F]{1,4}){1,7}|:))$/,dU=($)=>{let v=r$($??":");return new RegExp(`^(?:[0-9A-F]{2}${v}){5}[0-9A-F]{2}$|^(?:[0-9a-f]{2}${v}){5}[0-9a-f]{2}$`)},pU=/^((25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9][0-9]|[0-9])\.){3}(25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9][0-9]|[0-9])\/([0-9]|[1-2][0-9]|3[0-2])$/,cU=/^(([0-9a-fA-F]{1,4}:){7}[0-9a-fA-F]{1,4}|([0-9a-fA-F]{1,4}:){1,7}:|([0-9a-fA-F]{1,4}:){1,6}:[0-9a-fA-F]{1,4}|([0-9a-fA-F]{1,4}:){1,5}(:[0-9a-fA-F]{1,4}){1,2}|([0-9a-fA-F]{1,4}:){1,4}(:[0-9a-fA-F]{1,4}){1,3}|([0-9a-fA-F]{1,4}:){1,3}(:[0-9a-fA-F]{1,4}){1,4}|([0-9a-fA-F]{1,4}:){1,2}(:[0-9a-fA-F]{1,4}){1,5}|[0-9a-fA-F]{1,4}:((:[0-9a-fA-F]{1,4}){1,6})|:((:[0-9a-fA-F]{1,4}){1,7}|:))\/(12[0-8]|1[01][0-9]|[1-9]?[0-9])$/,tU=/^$|^(?:[0-9a-zA-Z+/]{4})*(?:(?:[0-9a-zA-Z+/]{2}==)|(?:[0-9a-zA-Z+/]{3}=))?$/,oU=/^(?:[A-Za-z0-9_-]{4})*(?:[A-Za-z0-9_-]{2,3})?$/,aU=/^(?=.{1,253}\.?$)[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?(?:\.[a-zA-Z0-9](?:[-0-9a-zA-Z]{0,61}[0-9a-zA-Z])?)*\.?$/,eU=/^(?=.{1,253}$)([a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?\.)+[a-zA-Z]{2,63}$/,C_=/^https?$/,sU=/^\+[1-9]\d{6,14}$/,cg=/^\d(?:[ -]?\d){11,18}$/,$J=/^(?:AED|AFN|ALL|AMD|AOA|ARS|AUD|AWG|AZN|BAM|BBD|BDT|BHD|BIF|BMD|BND|BOB|BOV|BRL|BSD|BTN|BWP|BYN|BZD|CAD|CDF|CHE|CHF|CHW|CLF|CLP|CNY|COP|COU|CRC|CUP|CVE|CZK|DJF|DKK|DOP|DZD|EGP|ERN|ETB|EUR|FJD|FKP|GBP|GEL|GHS|GIP|GMD|GNF|GTQ|GYD|HKD|HNL|HTG|HUF|IDR|ILS|INR|IQD|IRR|ISK|JMD|JOD|JPY|KES|KGS|KHR|KMF|KPW|KRW|KWD|KYD|KZT|LAK|LBP|LKR|LRD|LSL|LYD|MAD|MDL|MGA|MKD|MMK|MNT|MOP|MRU|MUR|MVR|MWK|MXN|MXV|MYR|MZN|NAD|NGN|NIO|NOK|NPR|NZD|OMR|PAB|PEN|PGK|PHP|PKR|PLN|PYG|QAR|RON|RSD|RUB|RWF|SAR|SBD|SCR|SDG|SEK|SGD|SHP|SLE|SOS|SRD|SSP|STN|SVC|SYP|SZL|THB|TJS|TMT|TND|TOP|TRY|TTD|TWD|TZS|UAH|UGX|USD|USN|UYI|UYU|UYW|UZS|VED|VES|VND|VUV|WST|XAD|XAF|XAG|XAU|XBA|XBB|XBC|XBD|XCD|XCG|XDR|XOF|XPD|XPF|XPT|XSU|XTS|XUA|XXX|YER|ZAR|ZMW|ZWG)$/,tg=/^[A-Z]{2}(?!00|01|99)\d{2}[A-Z0-9]{11,30}$/,t9="(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))";function n5($){return new RegExp(`^${$}$`)}var vJ=n5(t9);function VU($){return typeof $.precision==="number"?$.precision===-1?"(?:[01]\\d|2[0-3]):[0-5]\\d":$.precision===0?"(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d":`(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d\\.\\d{${$.precision}}`:$.seconds?"(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?":"(?:[01]\\d|2[0-3]):[0-5]\\d(?::[0-5]\\d(?:\\.\\d+)?)?"}function IJ($){return new RegExp(`^${VU($)}$`)}function _J($){let v=["Z"];if($.offset)v.push("([+-](?:[01]\\d|2[0-3]):[0-5]\\d)");let D=`${VU({precision:$.precision,seconds:!0})}(?:${v.join("|")})`,g=$.local?`${D}|${VU({precision:$.precision})}`:D;return new RegExp(`^${t9}T(?:${g})$`)}var DJ=/^[\s\S]{0,}$/,gJ=($)=>{let v=$?`[\\s\\S]{${$?.minimum??0},${$?.maximum??""}}`:"[\\s\\S]*";return new RegExp(`^${v}$`)},NJ=/^-?\d+n?$/,x_=/^-?\d+$/,_v=/^-?\d+(?:\.\d+)?$/,bJ=/^(?:true|false)$/i,UJ=/^null$/i;var JJ=/^undefined$/i;var XJ=/^[^A-Z]*$/,WJ=/^[^a-z]*$/,QJ=/^[0-9a-fA-F]*$/;function f_($,v){return new RegExp(`^[A-Za-z0-9+/]{${$}}${v}$`)}function y_($){return new RegExp(`^[A-Za-z0-9_-]{${$}}$`)}var m5=/^[0-9a-fA-F]{32}$/,h5=f_(22,"=="),r5=y_(22),d5=/^[0-9a-fA-F]{40}$/,p5=f_(27,"="),c5=y_(27),t5=/^[0-9a-fA-F]{64}$/,o5=f_(43,"="),a5=y_(43),e5=/^[0-9a-fA-F]{96}$/,s5=f_(64,""),$3=y_(64),v3=/^[0-9a-fA-F]{128}$/,I3=f_(86,"=="),_3=y_(86);var v$=z("$ZodCheck",($,v)=>{var D;$._zod??($._zod={}),$._zod.def=v,(D=$._zod).onattach??(D.onattach=[])}),YJ=($)=>{let v=$.value;return!kg(v)&&v.size!==void 0},GJ=($)=>{let v=$.value;return!kg(v)&&v.length!==void 0},og={number:"number",bigint:"bigint",object:"date"},eg=z("$ZodCheckLessThan",($,v)=>{v$.init($,v);let D=og[typeof v.value];$._zod.check=(g)=>{if(v.inclusive?g.value<=v.value:g.value<v.value)return;g.issues.push({origin:og[typeof g.value]??D,code:"too_big",maximum:typeof v.value==="object"?v.value.getTime():v.value,input:g.value,inclusive:v.inclusive,inst:$,continue:!v.abort})}}),sg=z("$ZodCheckGreaterThan",($,v)=>{v$.init($,v);let D=og[typeof v.value];$._zod.check=(g)=>{if(v.inclusive?g.value>=v.value:g.value>v.value)return;g.issues.push({origin:og[typeof g.value]??D,code:"too_small",minimum:typeof v.value==="object"?v.value.getTime():v.value,input:g.value,inclusive:v.inclusive,inst:$,continue:!v.abort})}}),BJ=z("$ZodCheckMultipleOf",($,v)=>{v$.init($,v),$._zod.check=(D)=>{if(typeof D.value!==typeof v.value)throw Error("Cannot mix number and bigint in multiple_of check.");if(typeof D.value==="bigint"?v.value!==BigInt(0)&&D.value%v.value===BigInt(0):F_(D.value,v.value)===0)return;D.issues.push({origin:typeof D.value,code:"not_multiple_of",divisor:v.value,input:D.value,inst:$,continue:!v.abort})}}),jJ=z("$ZodCheckNumberFormat",($,v)=>{v$.init($,v),v.format=v.format||"float64";let D=v.format?.includes("int"),g=D?"int":"number",[I,_]=q_[v.format];$._zod.check=(N)=>{let b=N.value;if(D){if(!Number.isInteger(b)){N.issues.push({expected:g,format:v.format,code:"invalid_type",continue:!1,input:b,inst:$});return}if(!Number.isSafeInteger(b)){if(b>0)N.issues.push({input:b,code:"too_big",maximum:Number.MAX_SAFE_INTEGER,note:"Integers must be within the safe integer range.",inst:$,origin:g,inclusive:!0,continue:!v.abort});else N.issues.push({input:b,code:"too_small",minimum:Number.MIN_SAFE_INTEGER,note:"Integers must be within the safe integer range.",inst:$,origin:g,inclusive:!0,continue:!v.abort});return}}if(b<I)N.issues.push({origin:"number",input:b,code:"too_small",minimum:I,inclusive:!0,inst:$,continue:!v.abort});if(b>_)N.issues.push({origin:"number",input:b,code:"too_big",maximum:_,inclusive:!0,inst:$,continue:!v.abort})}}),zJ=z("$ZodCheckBigIntFormat",($,v)=>{v$.init($,v);let[D,g]=M_[v.format];$._zod.check=(I)=>{let _=I.value;if(_<D)I.issues.push({origin:"bigint",input:_,code:"too_small",minimum:D,inclusive:!0,inst:$,continue:!v.abort});if(_>g)I.issues.push({origin:"bigint",input:_,code:"too_big",maximum:g,inclusive:!0,inst:$,continue:!v.abort})}}),KJ=z("$ZodCheckMaxSize",($,v)=>{var D;v$.init($,v),(D=$._zod.def).when??(D.when=YJ),$._zod.check=(g)=>{let I=g.value;if(I.size<=v.maximum)return;g.issues.push({origin:S_(I),code:"too_big",maximum:v.maximum,inclusive:!0,input:I,inst:$,continue:!v.abort})}}),OJ=z("$ZodCheckMinSize",($,v)=>{var D;v$.init($,v),(D=$._zod.def).when??(D.when=YJ),$._zod.check=(g)=>{let I=g.value;if(I.size>=v.minimum)return;g.issues.push({origin:S_(I),code:"too_small",minimum:v.minimum,inclusive:!0,input:I,inst:$,continue:!v.abort})}}),HJ=z("$ZodCheckSizeEquals",($,v)=>{var D;v$.init($,v),(D=$._zod.def).when??(D.when=YJ),$._zod.check=(g)=>{let I=g.value,_=I.size;if(_===v.size)return;let N=_>v.size;g.issues.push({origin:S_(I),...N?{code:"too_big",maximum:v.size}:{code:"too_small",minimum:v.size},inclusive:!0,exact:!0,input:g.value,inst:$,continue:!v.abort})}}),FJ=z("$ZodCheckMaxLength",($,v)=>{var D;v$.init($,v),(D=$._zod.def).when??(D.when=GJ),$._zod.check=(g)=>{let I=g.value,_=I.length;if((typeof I==="string"&&_>v.maximum?K6(I):_)<=v.maximum)return;let b=A_(I);g.issues.push({origin:b,code:"too_big",maximum:v.maximum,inclusive:!0,input:I,inst:$,continue:!v.abort})}}),PJ=z("$ZodCheckMinLength",($,v)=>{var D;v$.init($,v),(D=$._zod.def).when??(D.when=GJ),$._zod.check=(g)=>{let I=g.value,_=I.length;if((typeof I==="string"&&_>=v.minimum&&_<v.minimum*2?K6(I):_)>=v.minimum)return;let b=A_(I);g.issues.push({origin:b,code:"too_small",minimum:v.minimum,inclusive:!0,input:I,inst:$,continue:!v.abort})}}),wJ=z("$ZodCheckLengthEquals",($,v)=>{var D;v$.init($,v),(D=$._zod.def).when??(D.when=GJ),$._zod.check=(g)=>{let I=g.value,_=I.length,N=typeof I==="string"&&_>=v.length&&_<=v.length*2?K6(I):_;if(N===v.length)return;let b=A_(I),U=N>v.length;g.issues.push({origin:b,...U?{code:"too_big",maximum:v.length}:{code:"too_small",minimum:v.length},inclusive:!0,exact:!0,input:g.value,inst:$,continue:!v.abort})}}),q4=z("$ZodCheckStringFormat",($,v)=>{var D,g;if(v$.init($,v),v.pattern)(D=$._zod).check??(D.check=(I)=>{if(v.pattern.lastIndex=0,v.pattern.test(I.value))return;I.issues.push({origin:"string",code:"invalid_format",format:v.format,input:I.value,...v.pattern?{pattern:v.pattern.toString()}:{},inst:$,continue:!v.abort})});else(g=$._zod).check??(g.check=()=>{})}),qJ=z("$ZodCheckRegex",($,v)=>{q4.init($,v),$._zod.check=(D)=>{if(v.pattern.lastIndex=0,v.pattern.test(D.value))return;D.issues.push({origin:"string",code:"invalid_format",format:"regex",input:D.value,pattern:v.pattern.toString(),inst:$,continue:!v.abort})}}),MJ=z("$ZodCheckLowerCase",($,v)=>{v.pattern??(v.pattern=XJ),q4.init($,v)}),TJ=z("$ZodCheckUpperCase",($,v)=>{v.pattern??(v.pattern=WJ),q4.init($,v)}),SJ=z("$ZodCheckIncludes",($,v)=>{v$.init($,v);let D=r$(v.includes),g=new RegExp(typeof v.position==="number"?`^.{${v.position},}${D}`:D);v.pattern=g,$._zod.check=(I)=>{if(I.value.includes(v.includes,v.position))return;I.issues.push({origin:"string",code:"invalid_format",format:"includes",includes:v.includes,input:I.value,inst:$,continue:!v.abort})}}),AJ=z("$ZodCheckStartsWith",($,v)=>{v$.init($,v);let D=new RegExp(`^${r$(v.prefix)}.*`);v.pattern??(v.pattern=D),$._zod.check=(g)=>{if(g.value.startsWith(v.prefix))return;g.issues.push({origin:"string",code:"invalid_format",format:"starts_with",prefix:v.prefix,input:g.value,inst:$,continue:!v.abort})}}),ZJ=z("$ZodCheckEndsWith",($,v)=>{v$.init($,v);let D=new RegExp(`.*${r$(v.suffix)}$`);v.pattern??(v.pattern=D),$._zod.check=(g)=>{if(g.value.endsWith(v.suffix))return;g.issues.push({origin:"string",code:"invalid_format",format:"ends_with",suffix:v.suffix,input:g.value,inst:$,continue:!v.abort})}});function ag($,v,D){if($.issues.length)v.issues.push(...E$(D,$.issues))}var LJ=z("$ZodCheckProperty",($,v)=>{v$.init($,v),$._zod.check=(D)=>{let g=v.schema._zod.run({value:D.value[v.property],issues:[]},{});if(g instanceof Promise)return g.then((I)=>ag(I,D,v.property));ag(g,D,v.property);return}}),EJ=z("$ZodCheckProperties",($,v)=>{v$.init($,v),Z_($,Symbol.iterator,function*(){yield $});let D;$._zod.check=(g)=>{if(g.value==null){g.issues.push({expected:"object",code:"invalid_type",input:g.value,inst:$});return}D??(D=Reflect.ownKeys(v.shape).map((N)=>[N,v.shape[N]]));let I=g.value,_;for(let[N,b]of D){let U=b._zod.run({value:I[N],issues:[]},{});if(U instanceof Promise)_??(_=[]),_.push(U.then((J)=>ag(J,g,N)));else ag(U,g,N)}if(_)return Promise.all(_).then(()=>{return});return}}),VJ=z("$ZodCheckMimeType",($,v)=>{v$.init($,v);let D=new Set(v.mime);$._zod.check=(g)=>{if(D.has(g.value.type))return;g.issues.push({code:"invalid_value",values:v.mime,input:g.value.type,inst:$,continue:!v.abort})}}),kJ=z("$ZodCheckOverwrite",($,v)=>{v$.init($,v),$._zod.check=(D)=>{D.value=v.tx(D.value)}});class M4{constructor($=[],v={}){this.content=[],this.indent=0,this.args=$,this.closed=v}indented($){this.indent+=1;try{$(this)}finally{this.indent-=1}}write($){if(typeof $==="function"){$(this,{execution:"sync"}),$(this,{execution:"async"});return}let D=$.split(`
@@ -1293,7 +1337,8 @@ return {getDocumentTheme: pO, applyHostStyleVariables: tO, applyHostFonts: oO, a
 })();
 
 
-const { App, applyDocumentTheme, applyHostStyleVariables, applyHostFonts } = __MCP_EXT_APPS__;
+const IS_SIDECAR = __CODEX_MONITOR_MODE__ === "sidecar";
+const { App, applyDocumentTheme, applyHostStyleVariables, applyHostFonts } = __MCP_EXT_APPS__ || {};
 
 const passthroughSchema = {
   "~standard": {
@@ -1303,11 +1348,13 @@ const passthroughSchema = {
   },
 };
 
-const app = new App({ name: "Codex Monitor", version: "1.3.0" }, {});
+const app = !IS_SIDECAR ? new App({ name: "Codex Monitor", version: "1.4.0" }, {}) : null;
 
 const state = {
   runs: [],
   allRunsCount: 0,
+  conversations: [],
+  workspaceUris: [],
   selectedRunId: "",
   isGlobalView: false,
   showAllConversations: false,
@@ -1341,6 +1388,7 @@ const state = {
   docRawMode: false,
   canMessage: false,
   canOpenLinks: false,
+  canToggleConv: false,
   autoFollowScroll: true,
   codeCopyStore: new Map(),
 };
@@ -1669,10 +1717,10 @@ function buildGroupLabelHtml(grp, isLiveTail) {
 }
 
 /* ============================================================================
-   Host Integration
+   Host Integration (Dual-mode: Native Sidecar UI & MCP App)
    ============================================================================ */
 function applyThemeContext(ctx) {
-  if (!ctx) return;
+  if (!ctx || IS_SIDECAR) return;
   if (ctx.theme) {
     applyDocumentTheme(ctx.theme);
     document.documentElement.setAttribute("data-theme", ctx.theme);
@@ -1681,20 +1729,88 @@ function applyThemeContext(ctx) {
   if (ctx.styles?.css?.fonts) applyHostFonts(ctx.styles.css.fonts);
 }
 
+function syncSidecarScheme() {
+  if (!IS_SIDECAR) return;
+  const probe = document.createElement("span");
+  probe.style.cssText = "position:absolute;visibility:hidden;color:var(--background, #f7f7f8)";
+  document.documentElement.appendChild(probe);
+  const c = getComputedStyle(probe).color;
+  probe.remove();
+  const nums = (c.match(/[\d.]+/g) || []).map(Number);
+  if (nums.length < 3) return;
+  const scale = c.startsWith("color(") ? 1 : 255;
+  const [r, g, b] = nums.slice(0, 3).map((v) => v / scale);
+  const dark = 0.2126 * r + 0.7152 * g + 0.0722 * b < 0.5;
+  document.documentElement.setAttribute("data-theme", dark ? "dark" : "light");
+  document.documentElement.style.colorScheme = dark ? "dark" : "light";
+}
+
+async function sidecarGetJson(path, paramsObj) {
+  const qs = new URLSearchParams();
+  for (const [k, v] of Object.entries(paramsObj || {})) {
+    if (v === undefined || v === null || v === "" || v === false) continue;
+    qs.set(k, v === true ? "1" : String(v));
+  }
+  const url = qs.toString() ? `${path}?${qs.toString()}` : path;
+  const fetcher = window.sidecar?.fetch ? window.sidecar.fetch.bind(window.sidecar) : fetch;
+  const res = await fetcher(url, { method: "GET" });
+  if (!res.ok) throw new Error(`${path}: ${res.status}`);
+  return res.json();
+}
+
+async function fetchRunDetailApi(args) {
+  if (IS_SIDECAR) {
+    const query = { ...args };
+    if (state.workspaceUris.length) query.workspace_uris = state.workspaceUris.join(",");
+    return sidecarGetJson("/api/run", query);
+  }
+  const res = await app.callServerTool({ name: "codex_monitor_get_run", arguments: args });
+  return res?.structuredContent || null;
+}
+
+async function fetchDiffApi(workDir, targetPath) {
+  const args = { work_dir: workDir };
+  if (targetPath && targetPath !== "__ALL__") args.rel_path = targetPath;
+  if (IS_SIDECAR) {
+    return sidecarGetJson("/api/diff", args);
+  }
+  const res = await app.callServerTool({ name: "codex_monitor_get_diff", arguments: args });
+  return res?.structuredContent || { diff: "" };
+}
+
 async function openNativeFile(uri, fallbackRelPath) {
   if (uri && uri.startsWith("file://")) {
-    try {
-      const res = await app.request(
-        { method: "com.google.antigravity/toggle-aux-pane", params: { tabType: "fileView", uri } },
-        passthroughSchema
-      );
-      if (!res?.isError) return;
-    } catch {}
+    if (IS_SIDECAR && window.sidecar?.ui?.toggleAuxPane) {
+      try {
+        window.sidecar.ui.toggleAuxPane({ tabType: "fileView", uri });
+        return;
+      } catch {}
+    } else if (app) {
+      try {
+        const res = await app.request(
+          { method: "com.google.antigravity/toggle-aux-pane", params: { tabType: "fileView", uri } },
+          passthroughSchema
+        );
+        if (!res?.isError) return;
+      } catch {}
+    }
   }
   if (fallbackRelPath) {
     switchTab("diff");
     state.selectedDiffPath = fallbackRelPath;
     await fetchDiff(fallbackRelPath);
+  }
+}
+
+async function sendReviewMessage(prompt) {
+  if (IS_SIDECAR) {
+    if (window.sidecar?.agent?.sendMessage) {
+      await window.sidecar.agent.sendMessage(prompt);
+    }
+    return;
+  }
+  if (app && state.canMessage) {
+    await app.sendMessage({ role: "user", content: [{ type: "text", text: prompt }] });
   }
 }
 
@@ -1795,6 +1911,9 @@ function computeTabSig(detail) {
     return JSON.stringify([
       "conv",
       r?.run_id, r?.status, r?.events_bytes, r?.pending,
+      state.binding.conversationId,
+      state.allRunsCount,
+      (state.conversations || []).map((c) => [c.conversation_id, c.latest_task_name, c.running_count, c.total_count]),
       items.length, last?.id, last?.status, last?.output?.length,
       p?.todo_items?.length, p?.todo_items?.filter((t) => t.completed).length,
       state.search,
@@ -1915,12 +2034,35 @@ function renderConversation() {
 
   if (!run) {
     const canBrowseAll = !state.isGlobalView && !state.showAllConversations && state.allRunsCount > 0;
+    const convShort = state.binding.conversationId ? state.binding.conversationId.slice(0, 8) : "";
+    const showConvPicker = !IS_SIDECAR && !state.isGlobalView && !state.binding.conversationId && state.conversations.length > 0;
+    const pickerHtml = showConvPicker
+      ? `<div class="conv-picker">
+          <div class="sec-hdr">选择要绑定的对话 <em>${state.conversations.length}</em></div>
+          ${state.conversations.slice(0, 6).map((c) => `
+            <button class="conv-pick-row" data-bind-conv="${escHtml(c.conversation_id)}">
+              ${c.running_count > 0 ? '<span class="spin-ring"></span>' : `<span class="st-dot ${escHtml(c.latest_status || "completed")}"></span>`}
+              <div class="conv-pick-main">
+                <div class="conv-pick-title">${escHtml(c.latest_task_name)}</div>
+                <div class="conv-pick-sub">
+                  <span class="mtag">${escHtml(c.short_id)}</span>
+                  ${c.repo_name ? `<span>${escHtml(c.repo_name)}</span>` : ""}
+                  <span>${c.running_count > 0 ? `${c.running_count} 进行中 · ` : ""}共 ${c.total_count} 个任务</span>
+                </div>
+              </div>
+            </button>`).join("")}
+        </div>`
+      : "";
     contentEl.innerHTML = `<div class="empty">
       <div class="empty-title">${state.isGlobalView ? "暂无 Codex 任务记录" : "当前对话尚未派发 Codex 任务"}</div>
+      ${convShort ? `<span class="mtag">对话 ${escHtml(convShort)}</span>` : ""}
       <div class="empty-hint">${state.isGlobalView
         ? "在任意对话中使用 <code>/codex-worker</code> 派发任务后，所有对话的记录都会汇总在这里。"
-        : "在本对话中使用 <code>/codex-worker</code> 派发任务后，此侧边栏会自动绑定并仅展示本对话的进度与变更。"}</div>
-      ${canBrowseAll ? `<button class="ghost-btn filled" id="browseAllRunsBtn" style="margin-top:8px;">浏览全机历史任务 (${state.allRunsCount})</button>` : ""}
+        : IS_SIDECAR
+        ? "已自动绑定当前对话；在此对话使用 <code>/codex-worker</code> 派发任务后会自动展示实时进度。"
+        : "在本对话使用 <code>/codex-worker</code> 派发任务后会自动绑定；或从下方直接选择需要查看的对话。"}</div>
+      ${pickerHtml}
+      ${canBrowseAll ? `<button class="ghost-btn filled" id="browseAllRunsBtn" style="margin-top:10px;">浏览全机历史任务 (${state.allRunsCount})</button>` : ""}
     </div>`;
     return;
   }
@@ -2086,7 +2228,15 @@ function renderRunsTab() {
     const sameConv = boundConv && r.conversation_id && r.conversation_id === boundConv;
     const ts = r.status === "running" ? fmtElapsed(r.elapsed_sec) || "运行中" : fmtRelTime(r.ended_at || r.started_at);
     const tags = [];
-    if (sameConv && (state.isGlobalView || state.showAllConversations)) tags.push('<span class="mtag conv-tag">当前对话</span>');
+    if (sameConv && (state.isGlobalView || state.showAllConversations)) {
+      tags.push('<span class="mtag conv-tag">当前对话</span>');
+    } else if (r.conversation_id && (state.isGlobalView || state.showAllConversations)) {
+      if (state.canToggleConv) {
+        tags.push(`<span class="mtag conv-jump" data-jump-conv="${escHtml(r.conversation_id)}" title="跳转到对话 ${escHtml(r.conversation_id)}">↗ ${escHtml(r.conversation_id.slice(0, 8))}</span>`);
+      } else {
+        tags.push(`<span class="mtag">${escHtml(r.conversation_id.slice(0, 8))}</span>`);
+      }
+    }
     if (r.repo_name) tags.push(`<span class="mtag">${escHtml(r.repo_name)}</span>`);
     if (r.model) tags.push(`<span class="mtag">${escHtml(r.model)}</span>`);
     if (r.effort) tags.push(`<span class="mtag">${escHtml(r.effort)}</span>`);
@@ -2257,10 +2407,7 @@ async function fetchDiff(targetPath) {
   state.diffLoading = true;
   if (state.activeTab === "diff") renderCurrentTab(true);
   try {
-    const args = { work_dir: workDir };
-    if (targetPath && targetPath !== "__ALL__") args.rel_path = targetPath;
-    const res = await app.callServerTool({ name: "codex_monitor_get_diff", arguments: args });
-    state.diffCache = res?.structuredContent || { diff: "" };
+    state.diffCache = await fetchDiffApi(workDir, targetPath);
   } catch (e) {
     state.diffCache = { diff: `加载失败: ${e?.message || e}` };
   } finally {
@@ -2305,19 +2452,19 @@ async function pollNow(forceRender = false) {
       if (b.taskName) args.task_name = b.taskName;
       if (b.workDir) args.work_dir = b.workDir;
       if (b.conversationId) args.conversation_id = b.conversationId;
-      args.strict_binding = true;
+      if (!IS_SIDECAR && (b.eventsFile || b.taskName)) args.strict_binding = true;
     } else if (!convOnly) {
       if (state.selectedRunId) args.run_id = state.selectedRunId;
       if (b.workDir) args.work_dir = b.workDir;
     }
 
-    const res = await app.callServerTool({ name: "codex_monitor_get_run", arguments: args });
-    const detail = res?.structuredContent;
+    const detail = await fetchRunDetailApi(args);
     if (!detail) return;
 
     const runs = detail.runs || [];
     state.runs = runs;
     if (typeof detail.all_runs_count === "number") state.allRunsCount = detail.all_runs_count;
+    if (Array.isArray(detail.conversations)) state.conversations = detail.conversations;
 
     if (b.explicit && !b.conversationId && detail.run?.conversation_id) {
       b.conversationId = detail.run.conversation_id;
@@ -2350,13 +2497,13 @@ async function pollNow(forceRender = false) {
 
     if (detail.run?.run_id) {
       state.selectedRunId = detail.run.run_id;
-      if (b.explicit && !detail.run.pending && !state.userPinnedRun) b.runId = detail.run.run_id;
+      if (!IS_SIDECAR && b.explicit && !detail.run.pending && !state.userPinnedRun) b.runId = detail.run.run_id;
     }
     state.detail = detail;
     renderCurrentTab(forceRender);
 
     const isRunning = detail.run?.status === "running";
-    scheduleNextPoll(isRunning ? 1500 : 5000);
+    scheduleNextPoll(isRunning ? 1500 : 4000);
   } catch {
     scheduleNextPoll(3500);
   } finally {
@@ -2396,7 +2543,9 @@ runStripEl.addEventListener("click", (e) => {
 
 backBoundBtnEl.addEventListener("click", () => {
   state.userPinnedRun = false;
+  if (IS_SIDECAR) state.binding.runId = "";
   state.selectedRunId = state.binding.runId || "";
+  state.showAllConversations = false;
   state.expandedGroups.clear();
   state.expandedCmds.clear();
   state.selectedDiffPath = "__ALL__";
@@ -2423,7 +2572,7 @@ reviewBtnEl.addEventListener("click", async () => {
   const prompt = run.status === "failed"
     ? `Codex 任务 ${run.task_name} 执行失败，请读取 ${run.events_file || run.summary_file} 并检查工作区状态，帮我定位原因。`
     : `Codex 任务 ${run.task_name} 已完成，请按 codex-worker Stage 4 检查 git diff、读取 ${run.summary_file || run.events_file} 并运行验收测试。`;
-  try { await app.sendMessage({ role: "user", content: [{ type: "text", text: prompt }] }); } catch {}
+  try { await sendReviewMessage(prompt); } catch {}
 });
 
 searchToggleBtnEl.addEventListener("click", () => {
@@ -2461,6 +2610,30 @@ jumpBtnEl.addEventListener("click", () => {
 });
 
 contentEl.addEventListener("click", async (e) => {
+  const jumpConvEl = e.target.closest("[data-jump-conv]");
+  if (jumpConvEl) {
+    e.preventDefault();
+    e.stopPropagation();
+    const cid = jumpConvEl.dataset.jumpConv;
+    if (cid && window.sidecar?.ui?.toggleConversation) {
+      window.sidecar.ui.toggleConversation(cid);
+    }
+    return;
+  }
+
+  const bindConvBtn = e.target.closest("[data-bind-conv]");
+  if (bindConvBtn) {
+    const cid = bindConvBtn.dataset.bindConv;
+    if (cid) {
+      applyConversationBinding({ conversationId: cid });
+      state.showAllConversations = false;
+      state.lastRenderSig = "";
+      state.lastStripSig = "";
+      pollNow(true);
+    }
+    return;
+  }
+
   if (e.target.closest("#browseAllRunsBtn")) {
     state.showAllConversations = true;
     state.lastRenderSig = "";
@@ -2598,41 +2771,76 @@ function applyConversationBinding(next) {
   }
 }
 
-app.onhostcontextchanged = (ctx) => applyThemeContext(ctx);
+if (!IS_SIDECAR && app) {
+  app.onhostcontextchanged = (ctx) => applyThemeContext(ctx);
 
-app.ontoolinput = ({ arguments: args }) => {
-  if (!args) return;
-  applyConversationBinding({
-    workDir: args.work_dir || "",
-    eventsFile: args.events_file || "",
-    taskName: args.task_name || "",
-    runId: args.run_id || "",
-    conversationId: args.conversation_id || "",
-  });
-};
+  app.ontoolinput = ({ arguments: args }) => {
+    if (!args) return;
+    applyConversationBinding({
+      workDir: args.work_dir || "",
+      eventsFile: args.events_file || "",
+      taskName: args.task_name || "",
+      runId: args.run_id || "",
+      conversationId: args.conversation_id || "",
+    });
+  };
 
-app.ontoolresult = (result) => {
-  const sc = result?.structuredContent;
-  if (sc) {
-    if (typeof sc.allRunsCount === "number") state.allRunsCount = sc.allRunsCount;
-    if (sc.explicitTarget) {
-      applyConversationBinding({
-        workDir: sc.boundWorkDir || "",
-        eventsFile: sc.boundEventsFile || "",
-        taskName: sc.boundTaskName || "",
-        runId: sc.boundRunId || "",
-        conversationId: sc.boundConversationId || "",
-      });
-      if (Array.isArray(sc.runs)) state.runs = sc.runs;
-    } else if (!state.isGlobalView && !state.showAllConversations && !state.binding.explicit) {
-      state.runs = [];
-      state.detail = null;
+  app.ontoolresult = (result) => {
+    const sc = result?.structuredContent;
+    if (sc) {
+      if (typeof sc.allRunsCount === "number") state.allRunsCount = sc.allRunsCount;
+      if (Array.isArray(sc.conversations)) state.conversations = sc.conversations;
+      if (sc.explicitTarget) {
+        applyConversationBinding({
+          workDir: sc.boundWorkDir || "",
+          eventsFile: sc.boundEventsFile || "",
+          taskName: sc.boundTaskName || "",
+          runId: sc.boundRunId || "",
+          conversationId: sc.boundConversationId || "",
+        });
+        if (Array.isArray(sc.runs)) state.runs = sc.runs;
+      } else if (!state.isGlobalView && !state.showAllConversations && !state.binding.explicit) {
+        state.runs = [];
+        state.detail = null;
+      }
     }
-  }
-  pollNow(true);
-};
+    pollNow(true);
+  };
+} else if (IS_SIDECAR) {
+  window.addEventListener("message", (event) => {
+    if (event.data?.type === "theme-change") {
+      requestAnimationFrame(syncSidecarScheme);
+    }
+  });
+}
 
 async function boot() {
+  if (IS_SIDECAR) {
+    syncSidecarScheme();
+    const params = new URLSearchParams(window.location.search);
+    const convId = window.sidecar?.conversationId || params.get("conversationId") || "";
+    if (convId) {
+      state.binding.conversationId = convId;
+      state.binding.explicit = true;
+      state.isGlobalView = false;
+      state.showAllConversations = false;
+    } else {
+      state.isGlobalView = true;
+      state.showAllConversations = true;
+    }
+    state.canMessage = Boolean(window.sidecar?.agent?.sendMessage && convId);
+    state.canOpenLinks = false;
+    state.canToggleConv = Boolean(window.sidecar?.ui?.toggleConversation);
+    if (window.sidecar?.onWorkspaceChange) {
+      window.sidecar.onWorkspaceChange((uris) => {
+        state.workspaceUris = Array.isArray(uris) ? uris : [];
+        pollNow(false);
+      });
+    }
+    await pollNow(true);
+    return;
+  }
+
   await app.connect();
   applyThemeContext(app.getHostContext());
   const caps = app.getHostCapabilities();
@@ -2644,7 +2852,7 @@ async function boot() {
 }
 
 boot().catch((err) => {
-  contentEl.innerHTML = `<div class="alert-card error">连接 MCP Host 失败: ${escHtml(err?.message || err)}</div>`;
+  contentEl.innerHTML = `<div class="alert-card error">连接 Host 失败: ${escHtml(err?.message || err)}</div>`;
 });
   </script>
 </body>

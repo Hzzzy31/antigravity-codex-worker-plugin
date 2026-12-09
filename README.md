@@ -8,8 +8,9 @@
 
 ## Highlights / 核心特性
 
-- **Native Antigravity MCP App (`Codex Monitor`)**：
-  - Open directly from the **Side Pane `+` menu**, the **Left Sidebar** (full-page view), or auto-opened when dispatching a task via `open_codex_monitor`.
+- **Native Antigravity Sidecar + MCP App (`Codex Monitor`)**：
+  - **Swarm-grade Per-Conversation Sidecar UI（原生 Sidecar 侧边栏，同 Swarm 体验）**：Enable the bundled `Codex Monitor` sidecar in Customizations to get automatic per-conversation binding via `window.sidecar.conversationId` — opening **`+` → Codex Monitor** in any conversation automatically scopes strictly to that conversation's Codex runs (local or remote SSH) and switches live as you move between conversations.
+  - **Global Left Sidebar + Tool Fallback (`MCP App`)**：Browse all historical runs across conversations from the **Left Sidebar**, or click any active conversation directly when launched without context.
   - Automatically syncs with Antigravity's native **Light / Dark theme** and CSS design tokens.
   - **Conversation-style Timeline（原生对话流）**：Groups dozens of noisy shell commands, reasoning summaries, and file edits between messages into clean collapsible disclosure rows with a live running spinner and deduplicated workspace file chips (click any file chip to open it natively in Antigravity's FileView).
   - **Live Changes & Unified Diff（实时变更与彩色 Diff）**：Inspect `git status`, `+N / -M` line stats, and syntax-colored unified diffs per file or across the workspace.
@@ -63,7 +64,8 @@ Antigravity automatically discovers and loads the plugin without a restart.
    - *"Use `/codex-worker` to design the pagination refactor for `src/api/users.ts`, confirm the plan with me, delegate coding to Codex, and review the diff + unit tests."*
    - *"用 `/codex-worker` 排查并修复这个 bug，指定 `fast` 速度、思考强度 `xhigh`，改完帮我验收 diff 和单测。"*
 2. **Watch live progress in Codex Monitor**：
-   - Auto-opens in the side pane when the architect invokes `open_codex_monitor`, or open manually anytime from the Side Pane **`+`** menu or **Left Sidebar → Codex Monitor**.
+   - **Recommended (Swarm-identical per-conversation auto-scoping)**: Open Customizations → **Codex Worker** and toggle on the **Codex Monitor** sidecar once. Then open **`+` → Codex Monitor** in any conversation to automatically track only that conversation's Codex tasks.
+   - **Global overview**: Open **Left Sidebar → Codex Monitor** anytime to browse runs across all conversations.
 
 ---
 
@@ -91,11 +93,15 @@ codex-worker/
 ├── bin/
 │   ├── codex-monitor-mcp.py            # Zero-dependency Python 3 MCP stdio server
 │   ├── run-registry.py                 # Concurrency-safe live & historical run index
-│   └── build-app-html.py               # Rebuilds self-contained ui/app.html
+│   └── build-app-html.py               # Builds both ui/app.html and ui/app-sidecar.html
+├── sidecars/codex_monitor/
+│   ├── sidecar.json                    # Native Antigravity AUX_PANE Sidecar manifest
+│   └── main.mjs                        # Zero-dependency Node Sidecar backend (auto conversationId)
 ├── ui/
-│   ├── app-template.html               # Native Antigravity-themed UI source
+│   ├── app-template.html               # Unified Antigravity-themed UI source (Sidecar + MCP)
 │   ├── ext-apps-with-deps.js           # Vendored @modelcontextprotocol/ext-apps SDK
-│   └── app.html                        # Built single-file MCP App served at ui://
+│   ├── app.html                        # Built single-file MCP App served at ui://
+│   └── app-sidecar.html                # Built Sidecar Web UI loading /preload.js
 └── skills/codex-worker/
     ├── SKILL.md                        # 5-stage Architect + Worker + Reviewer protocol
     ├── scripts/

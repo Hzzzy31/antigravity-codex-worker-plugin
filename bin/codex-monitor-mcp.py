@@ -196,6 +196,14 @@ def scan_brain_scratch_tasks() -> list[dict[str, Any]]:
                         task_name = fn[: -len("-summary.md")]
                         break
             spec_path = file_names.get(f"{stem}-spec.md", "") or file_names.get(f"{task_name}-spec.md", "")
+            if not spec_path:
+                prefix = f"{stem}-"
+                for fn, fp in file_names.items():
+                    if fn.startswith(prefix) and fn.endswith("-spec.md"):
+                        spec_path = fp
+                        if task_name == stem:
+                            task_name = fn[: -len("-spec.md")]
+                        break
             status = infer_jsonl_status(f.path, mtime)
             out.append(
                 {
@@ -990,6 +998,30 @@ class MonitorStore:
 
         return None
 
+    def build_conversation_summaries(self, all_runs: list[dict[str, Any]]) -> list[dict[str, Any]]:
+        by_conv: dict[str, dict[str, Any]] = {}
+        for r in all_runs:
+            cid = str(r.get("conversation_id") or "")
+            if not cid:
+                continue
+            entry = by_conv.get(cid)
+            if entry is None:
+                entry = {
+                    "conversation_id": cid,
+                    "short_id": cid[:8],
+                    "latest_task_name": r.get("task_name") or "untitled",
+                    "latest_status": r.get("status") or "completed",
+                    "repo_name": r.get("repo_name") or "",
+                    "running_count": 0,
+                    "total_count": 0,
+                    "latest_ts": float(r.get("started_at") or r.get("ended_at") or 0),
+                }
+                by_conv[cid] = entry
+            entry["total_count"] += 1
+            if r.get("status") == "running":
+                entry["running_count"] += 1
+        return list(by_conv.values())[:12]
+
     def register_adhoc_run(
         self,
         events_file: str,
@@ -1048,6 +1080,7 @@ class MonitorStore:
     ) -> dict[str, Any]:
         all_runs = self.load_runs()
         all_runs_count = len(all_runs)
+        conversations = self.build_conversation_summaries(all_runs)
 
         if conversation_only:
             if conversation_id:
@@ -1141,6 +1174,7 @@ class MonitorStore:
                 "run": None,
                 "runs": runs,
                 "all_runs_count": all_runs_count,
+                "conversations": conversations,
                 "parsed": None,
                 "git": {"is_git": False, "branch": "", "files": []},
                 "spec_text": "",
@@ -1168,6 +1202,7 @@ class MonitorStore:
             "run": selected,
             "runs": runs,
             "all_runs_count": all_runs_count,
+            "conversations": conversations,
             "parsed": parsed,
             "git": git_info,
             "spec_text": spec_text,
@@ -1216,7 +1251,7 @@ TOOLS: list[dict[str, Any]] = [
             "ui": {"resourceUri": APP_URI},
             "com.google.antigravity/ui": {
                 "entrypoints": [
-                    {"type": "aux_pane", "title": "Codex Monitor"},
+                    {"type": "aux_pane", "title": "Codex Monitor (MCP)"},
                     {"type": "global", "title": "Codex Monitor"},
                 ]
             },
@@ -1372,6 +1407,7 @@ def handle_tool_call(
                 "explicitTarget": has_explicit_target,
                 "runs": runs,
                 "allRunsCount": len(all_runs),
+                "conversations": store.build_conversation_summaries(all_runs),
             },
             "isError": False,
         }
