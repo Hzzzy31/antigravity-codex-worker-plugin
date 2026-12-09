@@ -1,0 +1,2329 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Codex Monitor</title>
+  <style>
+    :root {
+      color-scheme: light dark;
+      --bg-1: var(--color-background-primary, #ffffff);
+      --bg-2: var(--color-background-secondary, #f6f8fa);
+      --bg-3: var(--color-background-tertiary, #eef1f5);
+      --bg-info: var(--color-background-info, rgba(59, 130, 246, 0.12));
+      --bg-success: var(--color-background-success, rgba(16, 185, 129, 0.13));
+      --bg-danger: var(--color-background-danger, rgba(239, 68, 68, 0.13));
+      --bg-warning: var(--color-background-warning, rgba(245, 158, 11, 0.14));
+
+      --fg-1: var(--color-text-primary, #1f2328);
+      --fg-2: var(--color-text-secondary, #59636e);
+      --fg-3: var(--color-text-tertiary, #818b98);
+      --fg-info: var(--color-text-info, #2563eb);
+      --fg-success: var(--color-text-success, #059669);
+      --fg-danger: var(--color-text-danger, #dc2626);
+      --fg-warning: var(--color-text-warning, #b45309);
+
+      --bd-1: var(--color-border-primary, #d0d7de);
+      --bd-2: var(--color-border-secondary, #e5e9ef);
+      --ring: var(--color-ring-primary, #2563eb);
+
+      --font-ui: var(--font-sans, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif);
+      --font-mono: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, monospace;
+      --radius-sm: 6px;
+      --radius-md: 8px;
+      --radius-lg: 12px;
+    }
+
+    [data-theme="dark"] {
+      --bg-1: var(--color-background-primary, #14161a);
+      --bg-2: var(--color-background-secondary, #1b1f26);
+      --bg-3: var(--color-background-tertiary, #232933);
+      --bg-info: var(--color-background-info, rgba(96, 165, 250, 0.16));
+      --bg-success: var(--color-background-success, rgba(52, 211, 153, 0.15));
+      --bg-danger: var(--color-background-danger, rgba(248, 113, 113, 0.16));
+      --bg-warning: var(--color-background-warning, rgba(251, 191, 36, 0.15));
+
+      --fg-1: var(--color-text-primary, #e6edf3);
+      --fg-2: var(--color-text-secondary, #9ba6b2);
+      --fg-3: var(--color-text-tertiary, #6e7781);
+      --fg-info: var(--color-text-info, #60a5fa);
+      --fg-success: var(--color-text-success, #34d399);
+      --fg-danger: var(--color-text-danger, #f87171);
+      --fg-warning: var(--color-text-warning, #fbbf24);
+
+      --bd-1: var(--color-border-primary, #30363d);
+      --bd-2: var(--color-border-secondary, #262c34);
+    }
+
+    * { box-sizing: border-box; }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      height: 100%;
+      background: var(--bg-1);
+      color: var(--fg-1);
+      font-family: var(--font-ui);
+      font-size: 13.5px;
+      line-height: 1.55;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .shell {
+      display: flex;
+      flex-direction: column;
+      height: 100vh;
+      min-height: 360px;
+      overflow: hidden;
+    }
+
+    /* Compact Header */
+    .topbar {
+      flex: 0 0 auto;
+      padding: 8px 12px 6px;
+      background: var(--bg-1);
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .run-select-wrap {
+      flex: 1 1 auto;
+      min-width: 0;
+      position: relative;
+    }
+
+    select.run-select {
+      width: 100%;
+      appearance: none;
+      background: var(--bg-2);
+      color: var(--fg-1);
+      border: 1px solid var(--bd-2);
+      border-radius: var(--radius-sm);
+      padding: 5px 24px 5px 9px;
+      font-family: var(--font-ui);
+      font-size: 12.5px;
+      font-weight: 500;
+      cursor: pointer;
+      outline: none;
+      text-overflow: ellipsis;
+    }
+
+    select.run-select:hover { border-color: var(--bd-1); }
+    select.run-select:focus { border-color: var(--ring); }
+
+    .select-caret {
+      position: absolute;
+      right: 8px;
+      top: 50%;
+      transform: translateY(-50%);
+      pointer-events: none;
+      color: var(--fg-3);
+      font-size: 10px;
+    }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+      border: 1px solid var(--bd-2);
+      background: var(--bg-2);
+      color: var(--fg-1);
+      border-radius: var(--radius-sm);
+      padding: 4px 8px;
+      font-size: 12px;
+      font-family: var(--font-ui);
+      cursor: pointer;
+      white-space: nowrap;
+      transition: background 0.12s, border-color 0.12s;
+    }
+
+    .btn:hover { background: var(--bg-3); border-color: var(--bd-1); }
+    .btn.ghost { background: transparent; border-color: transparent; color: var(--fg-2); }
+    .btn.ghost:hover { background: var(--bg-2); color: var(--fg-1); }
+    .btn.icon-only { padding: 4px 7px; }
+    .btn.primary {
+      background: var(--bg-info);
+      color: var(--fg-info);
+      border-color: transparent;
+      font-weight: 500;
+    }
+    .btn.primary:hover { filter: brightness(0.95); }
+    .btn.live-on {
+      background: var(--bg-success);
+      color: var(--fg-success);
+      border-color: transparent;
+      font-weight: 500;
+    }
+    .btn.sm { padding: 2px 7px; font-size: 11px; }
+
+    /* Tabs Row */
+    .tabs-bar {
+      flex: 0 0 auto;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 0 12px;
+      border-bottom: 1px solid var(--bd-2);
+      background: var(--bg-1);
+    }
+
+    .tabs {
+      display: flex;
+      gap: 4px;
+    }
+
+    .tab {
+      background: transparent;
+      border: none;
+      border-bottom: 2px solid transparent;
+      color: var(--fg-2);
+      padding: 6px 8px 7px;
+      font-size: 12.5px;
+      font-weight: 500;
+      font-family: var(--font-ui);
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      margin-bottom: -1px;
+    }
+
+    .tab:hover { color: var(--fg-1); }
+    .tab.active {
+      color: var(--fg-1);
+      border-bottom-color: var(--ring);
+    }
+
+    .tab-badge {
+      font-size: 10.5px;
+      padding: 0 5px;
+      border-radius: 999px;
+      background: var(--bg-3);
+      color: var(--fg-2);
+      font-weight: 600;
+    }
+
+    .tabs-right {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      min-width: 0;
+      padding-bottom: 2px;
+    }
+
+    .status-inline {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      font-size: 11.5px;
+      color: var(--fg-2);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .status-inline.running { color: var(--fg-info); font-weight: 500; }
+    .status-inline.failed { color: var(--fg-danger); font-weight: 500; }
+    .status-inline.completed { color: var(--fg-2); }
+
+    .dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: currentColor;
+      flex: 0 0 auto;
+    }
+    .dot.ok { background: var(--fg-success); }
+    .dot.pulse { animation: pulse 1.4s ease-in-out infinite; }
+
+    @keyframes pulse {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.35; transform: scale(0.8); }
+    }
+    @keyframes spin {
+      to { transform: rotate(360deg); }
+    }
+
+    .spinner {
+      width: 12px;
+      height: 12px;
+      border: 1.8px solid currentColor;
+      border-right-color: transparent;
+      border-radius: 50%;
+      display: inline-block;
+      animation: spin 0.75s linear infinite;
+      flex: 0 0 auto;
+    }
+
+    /* Optional Search Drawer (hidden by default) */
+    .search-drawer {
+      flex: 0 0 auto;
+      padding: 6px 12px;
+      border-bottom: 1px solid var(--bd-2);
+      background: var(--bg-2);
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .search-input {
+      flex: 1 1 auto;
+      background: var(--bg-1);
+      color: var(--fg-1);
+      border: 1px solid var(--bd-2);
+      border-radius: var(--radius-sm);
+      padding: 4px 8px;
+      font-size: 12px;
+      font-family: var(--font-ui);
+      outline: none;
+    }
+    .search-input:focus { border-color: var(--ring); }
+
+    /* Main Scroll Body */
+    .content {
+      flex: 1 1 auto;
+      overflow-y: auto;
+      padding: 14px 14px 32px;
+      position: relative;
+    }
+
+    .conv-container {
+      max-width: 820px;
+      margin: 0 auto;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    /* Architect / User Task Bubble at top of conversation */
+    .task-bubble {
+      background: var(--bg-2);
+      border: 1px solid var(--bd-2);
+      border-radius: var(--radius-lg);
+      padding: 10px 13px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .task-bubble-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .task-bubble-title {
+      font-size: 12.5px;
+      font-weight: 600;
+      color: var(--fg-1);
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      min-width: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .task-bubble-snippet {
+      font-size: 12.5px;
+      color: var(--fg-2);
+      line-height: 1.5;
+      display: -webkit-box;
+      -webkit-line-clamp: 3;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+    }
+
+    .task-bubble-foot {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      font-size: 11px;
+      color: var(--fg-3);
+      padding-top: 2px;
+    }
+
+    .meta-inline {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      color: var(--fg-3);
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
+    /* Native Antigravity-style Plan Checklist */
+    .plan-box {
+      background: var(--bg-2);
+      border: 1px solid var(--bd-2);
+      border-radius: var(--radius-md);
+      padding: 9px 12px;
+      font-size: 12.5px;
+    }
+    .plan-head {
+      font-size: 11.5px;
+      font-weight: 600;
+      color: var(--fg-2);
+      display: flex;
+      justify-content: space-between;
+      margin-bottom: 5px;
+    }
+    .plan-row {
+      display: flex;
+      align-items: flex-start;
+      gap: 7px;
+      padding: 2px 0;
+      color: var(--fg-1);
+    }
+    .plan-row.done { color: var(--fg-3); text-decoration: line-through; }
+
+    /* Assistant Message (clean native prose, NO card border!) */
+    .assistant-turn {
+      padding: 2px 2px;
+    }
+
+    /* Collapsible Activity Group (Antigravity-style thought/tool accordion) */
+    .activity-group {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .activity-toggle {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      width: 100%;
+      padding: 6px 10px;
+      border-radius: var(--radius-md);
+      border: 1px solid transparent;
+      background: var(--bg-2);
+      color: var(--fg-2);
+      font-family: var(--font-ui);
+      font-size: 12.5px;
+      cursor: pointer;
+      text-align: left;
+      transition: background 0.12s, border-color 0.12s, color 0.12s;
+    }
+
+    .activity-toggle:hover {
+      background: var(--bg-3);
+      color: var(--fg-1);
+    }
+
+    .activity-toggle.live {
+      background: var(--bg-info);
+      color: var(--fg-info);
+      border-color: transparent;
+    }
+
+    .activity-summary-text {
+      flex: 1 1 auto;
+      min-width: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .activity-summary-text .err-count {
+      color: var(--fg-danger);
+      font-weight: 600;
+    }
+
+    .activity-count-tag {
+      flex: 0 0 auto;
+      font-size: 11px;
+      color: var(--fg-3);
+      font-family: var(--font-mono);
+    }
+
+    .chev {
+      flex: 0 0 auto;
+      font-size: 10px;
+      color: var(--fg-3);
+      transition: transform 0.12s;
+      display: inline-block;
+      width: 12px;
+      text-align: center;
+    }
+    .chev.open { transform: rotate(90deg); }
+
+    /* Deduplicated workspace file chips directly under collapsed row */
+    .file-chips {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 5px;
+      padding-left: 10px;
+    }
+
+    .file-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 2px 8px;
+      border-radius: 999px;
+      border: 1px solid var(--bd-2);
+      background: var(--bg-1);
+      color: var(--fg-2);
+      font-family: var(--font-mono);
+      font-size: 11.5px;
+      cursor: pointer;
+      max-width: 100%;
+      transition: border-color 0.12s, color 0.12s, background 0.12s;
+    }
+    .file-chip:hover {
+      border-color: var(--bd-1);
+      color: var(--fg-info);
+      background: var(--bg-2);
+    }
+    .file-chip .fc-dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      flex: 0 0 auto;
+    }
+    .file-chip .fc-dot.add { background: var(--fg-success); }
+    .file-chip .fc-dot.update { background: var(--fg-info); }
+    .file-chip .fc-dot.delete { background: var(--fg-danger); }
+
+    /* Expanded Activity Drawer (clean left rail like Antigravity) */
+    .activity-drawer {
+      margin-left: 11px;
+      padding-left: 12px;
+      border-left: 2px solid var(--bd-2);
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+
+    .drawer-tools-bar {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      padding-bottom: 2px;
+    }
+
+    .chip-mini {
+      border: 1px solid var(--bd-2);
+      background: transparent;
+      color: var(--fg-2);
+      border-radius: 999px;
+      padding: 1px 7px;
+      font-size: 11px;
+      cursor: pointer;
+      font-family: var(--font-ui);
+    }
+    .chip-mini.active {
+      background: var(--bg-info);
+      color: var(--fg-info);
+      border-color: transparent;
+      font-weight: 600;
+    }
+
+    .thought-line {
+      font-size: 12px;
+      color: var(--fg-2);
+      padding: 3px 6px;
+      border-radius: var(--radius-sm);
+      background: transparent;
+    }
+    .thought-line strong { color: var(--fg-2); font-weight: 600; }
+
+    /* Compact Command Row inside expanded drawer */
+    .cmd-row {
+      border: 1px solid var(--bd-2);
+      border-radius: var(--radius-sm);
+      background: var(--bg-1);
+      overflow: hidden;
+    }
+    .cmd-row.failed { border-color: var(--fg-danger); }
+    .cmd-row.running { border-color: var(--fg-info); }
+
+    .cmd-row-head {
+      width: 100%;
+      border: none;
+      background: var(--bg-2);
+      color: var(--fg-1);
+      padding: 5px 8px;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      cursor: pointer;
+      text-align: left;
+      font-family: var(--font-ui);
+      font-size: 12px;
+    }
+    .cmd-row-head:hover { background: var(--bg-3); }
+
+    .cmd-seq {
+      font-family: var(--font-mono);
+      font-size: 10.5px;
+      color: var(--fg-3);
+      flex: 0 0 auto;
+    }
+
+    .cmd-text {
+      flex: 1 1 auto;
+      min-width: 0;
+      font-family: var(--font-mono);
+      font-size: 11.5px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      color: var(--fg-1);
+    }
+
+    .cmd-tag {
+      flex: 0 0 auto;
+      font-size: 10px;
+      padding: 1px 5px;
+      border-radius: 4px;
+      background: var(--bg-3);
+      color: var(--fg-2);
+      font-family: var(--font-mono);
+    }
+
+    .cmd-st {
+      flex: 0 0 auto;
+      font-size: 11px;
+      font-weight: 600;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+    }
+    .cmd-st.ok { color: var(--fg-success); }
+    .cmd-st.err { color: var(--fg-danger); }
+    .cmd-st.run { color: var(--fg-info); }
+
+    .cmd-row-body {
+      border-top: 1px solid var(--bd-2);
+      padding: 7px 9px;
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+      background: var(--bg-1);
+    }
+
+    .code-cap {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 11px;
+      color: var(--fg-3);
+      margin-bottom: 3px;
+    }
+
+    pre.code-box {
+      margin: 0;
+      padding: 7px 9px;
+      background: var(--bg-2);
+      border: 1px solid var(--bd-2);
+      border-radius: var(--radius-sm);
+      font-family: var(--font-mono);
+      font-size: 11.5px;
+      line-height: 1.45;
+      overflow-x: auto;
+      max-height: 260px;
+      overflow-y: auto;
+      white-space: pre;
+      color: var(--fg-1);
+    }
+
+    .step-file-line {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 12px;
+      padding: 2px 4px;
+    }
+
+    .file-badge {
+      font-family: var(--font-mono);
+      font-size: 10px;
+      font-weight: 700;
+      padding: 1px 5px;
+      border-radius: 4px;
+      text-transform: uppercase;
+      flex: 0 0 auto;
+    }
+    .file-badge.add { background: var(--bg-success); color: var(--fg-success); }
+    .file-badge.update { background: var(--bg-info); color: var(--fg-info); }
+    .file-badge.delete { background: var(--bg-danger); color: var(--fg-danger); }
+
+    .file-link-btn {
+      border: none;
+      background: transparent;
+      padding: 0;
+      color: var(--fg-1);
+      font-family: var(--font-mono);
+      font-size: 11.5px;
+      cursor: pointer;
+      text-align: left;
+      word-break: break-all;
+    }
+    .file-link-btn:hover { color: var(--fg-info); text-decoration: underline; }
+
+    /* Alerts */
+    .alert-box {
+      padding: 8px 11px;
+      border-radius: var(--radius-md);
+      font-size: 12.5px;
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+    .alert-box.error { background: var(--bg-danger); color: var(--fg-danger); }
+    .alert-box.warning { background: var(--bg-warning); color: var(--fg-warning); }
+
+    /* ============================================================
+       Rich GFM Markdown Prose (Antigravity native reading style)
+       ============================================================ */
+    .md-prose {
+      color: var(--fg-1);
+      font-size: 13.5px;
+      line-height: 1.6;
+      word-break: break-word;
+    }
+
+    .md-prose > *:first-child { margin-top: 0; }
+    .md-prose > *:last-child { margin-bottom: 0; }
+
+    .md-prose h1, .md-prose h2, .md-prose h3, .md-prose h4 {
+      margin: 16px 0 8px;
+      font-weight: 600;
+      line-height: 1.3;
+      color: var(--fg-1);
+    }
+    .md-prose h1 { font-size: 17px; padding-bottom: 5px; border-bottom: 1px solid var(--bd-2); }
+    .md-prose h2 { font-size: 15px; padding-bottom: 4px; border-bottom: 1px solid var(--bd-2); }
+    .md-prose h3 { font-size: 14px; }
+    .md-prose h4 { font-size: 13px; color: var(--fg-2); }
+
+    .md-prose p { margin: 7px 0; }
+
+    .md-prose ul, .md-prose ol {
+      margin: 6px 0;
+      padding-left: 20px;
+    }
+    .md-prose li { margin: 3px 0; }
+    .md-prose li.task-li { list-style: none; margin-left: -16px; }
+    .md-prose li.task-li .cb { margin-right: 6px; color: var(--fg-info); font-weight: 600; }
+
+    .md-prose code {
+      font-family: var(--font-mono);
+      font-size: 0.88em;
+      background: var(--bg-2);
+      border: 1px solid var(--bd-2);
+      padding: 1px 5px;
+      border-radius: 4px;
+      color: var(--fg-1);
+    }
+
+    .md-prose .md-codewrap {
+      margin: 9px 0;
+      border: 1px solid var(--bd-2);
+      border-radius: var(--radius-md);
+      overflow: hidden;
+      background: var(--bg-2);
+    }
+    .md-prose .md-codebar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 4px 9px;
+      border-bottom: 1px solid var(--bd-2);
+      background: var(--bg-3);
+      font-family: var(--font-mono);
+      font-size: 11px;
+      color: var(--fg-2);
+    }
+    .md-prose .md-codewrap pre {
+      margin: 0;
+      padding: 9px 11px;
+      overflow-x: auto;
+      font-family: var(--font-mono);
+      font-size: 12px;
+      line-height: 1.5;
+      color: var(--fg-1);
+    }
+    .md-prose .md-codewrap pre code {
+      background: transparent;
+      border: none;
+      padding: 0;
+      font-size: inherit;
+    }
+
+    .md-prose blockquote {
+      margin: 8px 0;
+      padding: 6px 11px;
+      border-left: 3px solid var(--bd-1);
+      background: var(--bg-2);
+      border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
+      color: var(--fg-2);
+    }
+    .md-prose blockquote.callout-note { border-left-color: var(--fg-info); background: var(--bg-info); color: var(--fg-1); }
+    .md-prose blockquote.callout-warning { border-left-color: var(--fg-warning); background: var(--bg-warning); color: var(--fg-1); }
+    .md-prose blockquote.callout-caution { border-left-color: var(--fg-danger); background: var(--bg-danger); color: var(--fg-1); }
+    .md-prose blockquote.callout-tip { border-left-color: var(--fg-success); background: var(--bg-success); color: var(--fg-1); }
+
+    .md-prose hr {
+      border: none;
+      border-top: 1px solid var(--bd-2);
+      margin: 14px 0;
+    }
+
+    .md-prose .md-table-wrap {
+      overflow-x: auto;
+      margin: 9px 0;
+    }
+    .md-prose table {
+      border-collapse: collapse;
+      width: 100%;
+      font-size: 12.5px;
+    }
+    .md-prose th, .md-prose td {
+      border: 1px solid var(--bd-2);
+      padding: 6px 9px;
+      text-align: left;
+    }
+    .md-prose th {
+      background: var(--bg-2);
+      font-weight: 600;
+    }
+
+    .md-prose a {
+      color: var(--fg-info);
+      text-decoration: none;
+    }
+    .md-prose a:hover { text-decoration: underline; }
+
+    .stage-badge {
+      display: inline-block;
+      background: var(--bg-info);
+      color: var(--fg-info);
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 600;
+      padding: 1px 6px;
+      border-radius: 4px;
+      margin-right: 5px;
+      vertical-align: 1px;
+    }
+
+    /* Live working pulse footer inside conversation */
+    .live-working-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 6px 2px;
+      font-size: 12.5px;
+      color: var(--fg-info);
+    }
+
+    /* Diff Tab */
+    .diff-layout {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .file-list {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .diff-file-row {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      padding: 6px 9px;
+      border: 1px solid var(--bd-2);
+      border-radius: var(--radius-sm);
+      background: var(--bg-2);
+      cursor: pointer;
+    }
+    .diff-file-row:hover { border-color: var(--bd-1); }
+    .diff-file-row.selected { border-color: var(--ring); background: var(--bg-1); }
+
+    .diff-file-name {
+      flex: 1 1 auto;
+      min-width: 0;
+      font-family: var(--font-mono);
+      font-size: 12px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .stat-add { color: var(--fg-success); font-family: var(--font-mono); font-size: 11px; font-weight: 600; }
+    .stat-del { color: var(--fg-danger); font-family: var(--font-mono); font-size: 11px; font-weight: 600; }
+
+    .diff-viewer {
+      border: 1px solid var(--bd-2);
+      border-radius: var(--radius-md);
+      overflow: hidden;
+      background: var(--bg-1);
+    }
+
+    .diff-viewer-head {
+      padding: 6px 10px;
+      background: var(--bg-2);
+      border-bottom: 1px solid var(--bd-2);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      font-family: var(--font-mono);
+      font-size: 11.5px;
+    }
+
+    .diff-lines {
+      overflow-x: auto;
+      max-height: 60vh;
+      overflow-y: auto;
+      font-family: var(--font-mono);
+      font-size: 11.5px;
+      line-height: 1.48;
+    }
+
+    .dl { padding: 0 10px; white-space: pre; }
+    .dl.add { background: var(--bg-success); color: var(--fg-1); }
+    .dl.del { background: var(--bg-danger); color: var(--fg-1); }
+    .dl.hunk { background: var(--bg-info); color: var(--fg-info); font-weight: 600; }
+    .dl.meta { background: var(--bg-2); color: var(--fg-2); font-weight: 600; }
+
+    /* Docs Tab */
+    .docs-shell {
+      max-width: 820px;
+      margin: 0 auto;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .doc-toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding-bottom: 6px;
+      border-bottom: 1px solid var(--bd-2);
+    }
+
+    .segmented {
+      display: inline-flex;
+      background: var(--bg-2);
+      border: 1px solid var(--bd-2);
+      border-radius: var(--radius-sm);
+      padding: 2px;
+      gap: 2px;
+    }
+
+    .seg-btn {
+      border: none;
+      background: transparent;
+      color: var(--fg-2);
+      padding: 3px 9px;
+      border-radius: 4px;
+      font-size: 12px;
+      font-weight: 500;
+      font-family: var(--font-ui);
+      cursor: pointer;
+    }
+    .seg-btn.active {
+      background: var(--bg-1);
+      color: var(--fg-1);
+      box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08);
+    }
+
+    .doc-card {
+      padding: 4px 2px 16px;
+    }
+
+    pre.doc-raw {
+      margin: 0;
+      padding: 12px;
+      background: var(--bg-2);
+      border: 1px solid var(--bd-2);
+      border-radius: var(--radius-md);
+      white-space: pre-wrap;
+      word-break: break-word;
+      font-family: var(--font-mono);
+      font-size: 12px;
+      line-height: 1.5;
+      color: var(--fg-1);
+    }
+
+    .empty-state {
+      padding: 40px 18px;
+      text-align: center;
+      color: var(--fg-2);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 8px;
+    }
+    .empty-title { font-size: 14px; font-weight: 600; color: var(--fg-1); }
+    .empty-hint { font-size: 12.5px; color: var(--fg-2); max-width: 360px; }
+
+    .jump-btn {
+      position: fixed;
+      right: 16px;
+      bottom: 16px;
+      z-index: 20;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.16);
+    }
+
+    @media (min-width: 820px) {
+      .topbar { padding: 10px 18px 6px; }
+      .tabs-bar { padding: 0 18px; }
+      .content { padding: 18px 22px 36px; }
+      .diff-layout {
+        display: grid;
+        grid-template-columns: minmax(250px, 330px) 1fr;
+        align-items: start;
+        gap: 16px;
+      }
+      .diff-lines { max-height: 74vh; }
+    }
+  </style>
+</head>
+<body>
+  <div class="shell">
+    <header class="topbar">
+      <div class="run-select-wrap">
+        <select id="runSelect" class="run-select" aria-label="Select Codex Worker run">
+          <option value="">加载任务列表中…</option>
+        </select>
+        <span class="select-caret">▾</span>
+      </div>
+      <button id="liveBtn" class="btn live-on" title="切换实时监听">● Live</button>
+      <button id="refreshBtn" class="btn icon-only" title="立即刷新">↻</button>
+      <button id="reviewBtn" class="btn primary" style="display:none;" title="通知主对话架构师验收">验收</button>
+    </header>
+
+    <nav class="tabs-bar">
+      <div class="tabs">
+        <button class="tab active" data-tab="conversation">对话</button>
+        <button class="tab" data-tab="diff">变更 <span id="cntDiff" class="tab-badge">0</span></button>
+        <button class="tab" data-tab="docs">任务单</button>
+      </div>
+      <div class="tabs-right">
+        <span id="statusInline" class="status-inline"></span>
+        <button id="searchToggleBtn" class="btn ghost icon-only" title="搜索对话与命令">⌕</button>
+      </div>
+    </nav>
+
+    <div id="searchDrawer" class="search-drawer" style="display:none;">
+      <input id="searchInput" class="search-input" type="search" placeholder="搜索消息、命令、文件路径…" />
+      <button id="clearSearchBtn" class="btn sm ghost">关闭</button>
+    </div>
+
+    <main id="content" class="content">
+      <div class="empty-state">
+        <div class="spinner"></div>
+        <div class="empty-title">正在连接 Codex Monitor…</div>
+      </div>
+    </main>
+
+    <button id="jumpBtn" class="btn primary jump-btn" style="display:none;">↓ 最新动态</button>
+  </div>
+
+  <script type="module">
+/* __INLINE_EXT_APPS_SDK__ */
+
+const { App, applyDocumentTheme, applyHostStyleVariables, applyHostFonts } = __MCP_EXT_APPS__;
+
+const passthroughSchema = {
+  "~standard": {
+    version: 1,
+    vendor: "codex-monitor",
+    validate: (value) => ({ value }),
+  },
+};
+
+const app = new App({ name: "Codex Monitor", version: "1.2.0" }, {});
+
+const state = {
+  runs: [],
+  selectedRunId: "",
+  filterWorkDir: "",
+  initialEventsFile: "",
+  userPinnedRun: false,
+  detail: null,
+  activeTab: "conversation",
+  searchOpen: false,
+  search: "",
+  liveEnabled: true,
+  pollInFlight: false,
+  pollTimer: null,
+  lastRenderSig: "",
+  expandedGroups: new Set(),
+  expandedCmds: new Set(),
+  groupFilters: {}, // groupId -> 'all' | 'failed' | 'edits'
+  expandedFileChips: new Set(),
+  selectedDiffPath: "__ALL__",
+  diffCache: null,
+  diffLoading: false,
+  activeDoc: "summary",
+  docRawMode: false,
+  canMessage: false,
+  canOpenLinks: false,
+  autoFollowScroll: true,
+  codeCopyStore: new Map(),
+};
+
+const $ = (id) => document.getElementById(id);
+const runSelectEl = $("runSelect");
+const contentEl = $("content");
+const liveBtnEl = $("liveBtn");
+const refreshBtnEl = $("refreshBtn");
+const reviewBtnEl = $("reviewBtn");
+const statusInlineEl = $("statusInline");
+const cntDiffEl = $("cntDiff");
+const searchToggleBtnEl = $("searchToggleBtn");
+const searchDrawerEl = $("searchDrawer");
+const searchInputEl = $("searchInput");
+const clearSearchBtnEl = $("clearSearchBtn");
+const jumpBtnEl = $("jumpBtn");
+
+function escHtml(s) {
+  return String(s ?? "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;");
+}
+
+function fmtTokens(n) {
+  if (!n) return "0";
+  if (n >= 1_000_000) return (n / 1_000_000).toFixed(2) + "M";
+  if (n >= 1_000) return (n / 1_000).toFixed(1) + "k";
+  return String(n);
+}
+
+function fmtElapsed(sec) {
+  if (!sec || sec < 0) return "0s";
+  if (sec < 60) return `${sec.toFixed(sec < 10 ? 1 : 0)}s`;
+  const m = Math.floor(sec / 60);
+  const s = Math.floor(sec % 60);
+  return `${m}m${String(s).padStart(2, "0")}s`;
+}
+
+function fmtRelTime(ts) {
+  if (!ts) return "";
+  const diff = Math.max(0, Math.floor(Date.now() / 1000 - ts));
+  if (diff < 15) return "刚刚";
+  if (diff < 60) return `${diff}秒前`;
+  if (diff < 3600) return `${Math.floor(diff / 60)}分钟前`;
+  if (diff < 86400) return `${Math.floor(diff / 3600)}小时前`;
+  return `${Math.floor(diff / 86400)}天前`;
+}
+
+function basename(p) {
+  if (!p) return "";
+  const parts = p.replace(/\/+$/, "").split("/");
+  return parts[parts.length - 1] || p;
+}
+
+function isScratchTempFile(f) {
+  const p = f?.path || f?.rel_path || "";
+  return p.startsWith("/tmp/") || p.startsWith("/private/tmp/") || p.startsWith("/var/folders/");
+}
+
+/* ============================================================================
+   Zero-dependency GitHub-Flavored Markdown Renderer
+   ============================================================================ */
+let codeStoreSeq = 0;
+
+function formatInlineMarkdown(raw) {
+  // Protect inline code spans first so *, _, ~~ inside `code` are untouched
+  const codeTokens = [];
+  let s = escHtml(raw).replace(/`([^`\n]+)`/g, (_, inner) => {
+    const idx = codeTokens.length;
+    codeTokens.push(`<code>${inner}</code>`);
+    return `\u0000CODE${idx}\u0000`;
+  });
+
+  // Links: [label](url)
+  s = s.replace(/\[([^\]]+)\]\(([^)\s]+)\)/g, (_, label, url) => {
+    if (url.startsWith("file://")) {
+      return `<a href="#" data-open-uri="${url}">${label}</a>`;
+    }
+    if (/^https?:\/\//i.test(url)) {
+      return `<a href="#" data-external-url="${url}">${label}</a>`;
+    }
+    return `<code>${label}</code>`;
+  });
+
+  // Bold, italic, strikethrough
+  s = s.replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>");
+  s = s.replace(/__([^_]+)__/g, "<strong>$1</strong>");
+  s = s.replace(/~~([^~]+)~~/g, "<del>$1</del>");
+  s = s.replace(/(^|[\s(])\*([^*\n]+)\*(?=[\s).,;:!?]|$)/g, "$1<em>$2</em>");
+
+  // Highlight milestone prefix like [1/3 Inspect]
+  s = s.replace(/^(\[\d+\/\d+[^\]]*\])\s*/, '<span class="stage-badge">$1</span>');
+
+  // Restore inline code
+  s = s.replace(/\u0000CODE(\d+)\u0000/g, (_, i) => codeTokens[Number(i)] || "");
+  return s;
+}
+
+function isTableSeparator(line) {
+  return /^\s*\|?\s*:?-{3,}:?\s*(\|\s*:?-{3,}:?\s*)+\|?\s*$/.test(line);
+}
+
+function splitTableRow(line) {
+  let trimmed = line.trim();
+  if (trimmed.startsWith("|")) trimmed = trimmed.slice(1);
+  if (trimmed.endsWith("|")) trimmed = trimmed.slice(0, -1);
+  return trimmed.split("|").map((c) => c.trim());
+}
+
+function renderMarkdown(md) {
+  if (!md) return "";
+  // Strip HTML comments like <!-- ... -->
+  const cleaned = String(md).replace(/\r\n/g, "\n").replace(/<!--[\s\S]*?-->/g, "");
+  const lines = cleaned.split("\n");
+  const out = [];
+  let i = 0;
+
+  while (i < lines.length) {
+    const line = lines[i];
+
+    // Skip blank lines
+    if (!line.trim()) {
+      i++;
+      continue;
+    }
+
+    // Fenced code block ```lang
+    const fenceMatch = line.match(/^\s*(`{3,}|~{3,})\s*([^\s`]*)\s*$/);
+    if (fenceMatch) {
+      const fenceChar = fenceMatch[1][0];
+      const fenceLen = fenceMatch[1].length;
+      const lang = fenceMatch[2] || "";
+      const codeLines = [];
+      i++;
+      while (i < lines.length) {
+        const closeRe = new RegExp(`^\\s*${fenceChar}{${fenceLen},}\\s*$`);
+        if (closeRe.test(lines[i])) {
+          i++;
+          break;
+        }
+        codeLines.push(lines[i]);
+        i++;
+      }
+      const rawCode = codeLines.join("\n");
+      const cid = `mdcode_${++codeStoreSeq}`;
+      state.codeCopyStore.set(cid, rawCode);
+      out.push(
+        `<div class="md-codewrap">` +
+          `<div class="md-codebar"><span>${escHtml(lang || "code")}</span>` +
+          `<button class="btn sm ghost" data-copy-store="${cid}">复制</button></div>` +
+          `<pre><code>${escHtml(rawCode)}</code></pre></div>`
+      );
+      continue;
+    }
+
+    // Horizontal rule
+    if (/^\s*(?:---+|\*\*\*+|___+)\s*$/.test(line)) {
+      out.push("<hr />");
+      i++;
+      continue;
+    }
+
+    // Heading #..######
+    const hMatch = line.match(/^\s*(#{1,6})\s+(.+?)\s*#*$/);
+    if (hMatch) {
+      const level = Math.min(4, hMatch[1].length);
+      out.push(`<h${level}>${formatInlineMarkdown(hMatch[2])}</h${level}>`);
+      i++;
+      continue;
+    }
+
+    // Blockquote (and GitHub [!NOTE] / [!WARNING] callouts)
+    if (/^\s*>\s?/.test(line)) {
+      const qLines = [];
+      while (i < lines.length && /^\s*>\s?/.test(lines[i])) {
+        qLines.push(lines[i].replace(/^\s*>\s?/, ""));
+        i++;
+      }
+      let calloutCls = "";
+      if (qLines.length) {
+        const cm = qLines[0].match(/^\[!(NOTE|TIP|IMPORTANT|WARNING|CAUTION)\]\s*(.*)$/i);
+        if (cm) {
+          const kind = cm[1].toLowerCase();
+          calloutCls =
+            kind === "warning" ? "callout-warning" :
+            kind === "caution" ? "callout-caution" :
+            kind === "tip" ? "callout-tip" : "callout-note";
+          qLines[0] = cm[2] ? `**${cm[1].toUpperCase()}**: ${cm[2]}` : `**${cm[1].toUpperCase()}**`;
+        }
+      }
+      out.push(`<blockquote class="${calloutCls}">${renderMarkdown(qLines.join("\n"))}</blockquote>`);
+      continue;
+    }
+
+    // GFM Table
+    if (line.includes("|") && i + 1 < lines.length && isTableSeparator(lines[i + 1])) {
+      const headers = splitTableRow(line);
+      i += 2;
+      const rows = [];
+      while (i < lines.length && lines[i].trim() && lines[i].includes("|")) {
+        rows.push(splitTableRow(lines[i]));
+        i++;
+      }
+      const thead = `<thead><tr>${headers.map((h) => `<th>${formatInlineMarkdown(h)}</th>`).join("")}</tr></thead>`;
+      const tbody = `<tbody>${rows
+        .map((r) => `<tr>${headers.map((_, idx) => `<td>${formatInlineMarkdown(r[idx] || "")}</td>`).join("")}</tr>`)
+        .join("")}</tbody>`;
+      out.push(`<div class="md-table-wrap"><table>${thead}${tbody}</table></div>`);
+      continue;
+    }
+
+    // Unordered or ordered list
+    const ulMatch = line.match(/^(\s*)([-*+])\s+(.*)$/);
+    const olMatch = line.match(/^(\s*)(\d+)\.\s+(.*)$/);
+    if (ulMatch || olMatch) {
+      const isOrdered = Boolean(olMatch);
+      const tag = isOrdered ? "ol" : "ul";
+      const items = [];
+      while (i < lines.length) {
+        const cur = lines[i];
+        const m = isOrdered ? cur.match(/^(\s*)(\d+)\.\s+(.*)$/) : cur.match(/^(\s*)([-*+])\s+(.*)$/);
+        if (m) {
+          let txt = m[3];
+          // Consume indented continuation lines
+          i++;
+          while (
+            i < lines.length &&
+            lines[i].trim() &&
+            /^\s{2,}/.test(lines[i]) &&
+            !/^\s*([-*+]|\d+\.)\s+/.test(lines[i]) &&
+            !/^\s*(`{3,}|~{3,})/.test(lines[i])
+          ) {
+            txt += " " + lines[i].trim();
+            i++;
+          }
+          const taskM = txt.match(/^\[(x|X| )\]\s+(.*)$/);
+          if (taskM) {
+            const checked = taskM[1].toLowerCase() === "x";
+            items.push(
+              `<li class="task-li"><span class="cb">${checked ? "☑" : "☐"}</span>${formatInlineMarkdown(taskM[2])}</li>`
+            );
+          } else {
+            items.push(`<li>${formatInlineMarkdown(txt)}</li>`);
+          }
+        } else {
+          break;
+        }
+      }
+      out.push(`<${tag}>${items.join("")}</${tag}>`);
+      continue;
+    }
+
+    // Normal paragraph
+    const pLines = [];
+    while (
+      i < lines.length &&
+      lines[i].trim() &&
+      !/^\s*(#{1,6}\s+|>\s?|(`{3,}|~{3,})|---+|\*\*\*+|___+|[-*+]\s+|\d+\.\s+)/.test(lines[i])
+    ) {
+      if (lines[i].includes("|") && i + 1 < lines.length && isTableSeparator(lines[i + 1])) break;
+      pLines.push(lines[i]);
+      i++;
+    }
+    if (pLines.length) {
+      out.push(`<p>${pLines.map((ln) => formatInlineMarkdown(ln)).join("<br />")}</p>`);
+    } else {
+      i++;
+    }
+  }
+
+  return out.join("\n");
+}
+
+function extractSpecSnippet(specText) {
+  if (!specText) return "";
+  const cleaned = specText.replace(/<!--[\s\S]*?-->/g, "").replace(/\r\n/g, "\n");
+  const lines = cleaned
+    .split("\n")
+    .map((l) => l.trim())
+    .filter((l) => l && !l.startsWith("#") && !l.startsWith("```") && !/^[-=]{3,}$/.test(l));
+  return lines.slice(0, 3).join(" ");
+}
+
+function cleanReasoningHeadline(text) {
+  if (!text) return "";
+  const first = text.split("\n").map((s) => s.trim()).find(Boolean) || "";
+  return first.replace(/^\*\*|\*\*$/g, "").trim();
+}
+
+/* ============================================================================
+   Group raw 100+ timeline events into Antigravity-style conversation blocks
+   ============================================================================ */
+function buildConversationBlocks(timeline) {
+  const blocks = [];
+  let curGroup = null;
+
+  const flushGroup = () => {
+    if (!curGroup) return;
+    blocks.push(curGroup);
+    curGroup = null;
+  };
+
+  for (const it of timeline) {
+    if (it.kind === "message") {
+      flushGroup();
+      blocks.push({ type: "message", id: it.id, item: it });
+      continue;
+    }
+    if (it.kind === "error") {
+      flushGroup();
+      blocks.push({ type: "error", id: it.id, item: it });
+      continue;
+    }
+
+    if (!curGroup) {
+      curGroup = {
+        type: "activity",
+        id: `grp_${it.id}`,
+        items: [],
+        thoughtCount: 0,
+        cmdCount: 0,
+        cmdFailed: 0,
+        mcpCount: 0,
+        searchCount: 0,
+        workspaceFiles: new Map(), // rel_path -> file entry
+        runningCmd: null,
+        latestThought: "",
+      };
+    }
+
+    curGroup.items.push(it);
+    if (it.kind === "reasoning") {
+      curGroup.thoughtCount++;
+      const h = cleanReasoningHeadline(it.text);
+      if (h) curGroup.latestThought = h;
+    } else if (it.kind === "command") {
+      curGroup.cmdCount++;
+      if (it.status === "failed") curGroup.cmdFailed++;
+      if (it.status === "running") curGroup.runningCmd = it;
+    } else if (it.kind === "file_change") {
+      for (const f of it.files || []) {
+        if (!isScratchTempFile(f) && f.rel_path) {
+          curGroup.workspaceFiles.set(f.rel_path, f);
+        }
+      }
+    } else if (it.kind === "mcp") {
+      curGroup.mcpCount++;
+    } else if (it.kind === "web_search") {
+      curGroup.searchCount++;
+    }
+  }
+  flushGroup();
+  return blocks;
+}
+
+function itemMatchesQuery(it, q) {
+  if (!q) return true;
+  const hay = [
+    it.text,
+    it.summary,
+    it.full_command,
+    it.output,
+    it.label,
+    it.query,
+    ...(it.files || []).map((f) => f.rel_path),
+  ]
+    .filter(Boolean)
+    .join("\n")
+    .toLowerCase();
+  return hay.includes(q);
+}
+
+function buildGroupLabelHtml(grp, isLiveTail) {
+  if (isLiveTail) {
+    if (grp.runningCmd) {
+      return `正在运行: <code>${escHtml(grp.runningCmd.summary)}</code>`;
+    }
+    if (grp.latestThought) {
+      return `思考中: ${escHtml(grp.latestThought)}`;
+    }
+    return "执行中…";
+  }
+
+  const segs = [];
+  if (grp.workspaceFiles.size > 0) segs.push(`编辑 ${grp.workspaceFiles.size} 个文件`);
+  if (grp.cmdCount > 0) {
+    let s = `运行 ${grp.cmdCount} 条命令`;
+    if (grp.cmdFailed > 0) s += `（<span class="err-count">${grp.cmdFailed} 失败</span>）`;
+    segs.push(s);
+  }
+  if (grp.thoughtCount > 0) segs.push(`思考 ${grp.thoughtCount} 次`);
+  if (grp.mcpCount > 0) segs.push(`MCP ${grp.mcpCount} 次`);
+  if (grp.searchCount > 0) segs.push(`搜索 ${grp.searchCount} 次`);
+  if (!segs.length) segs.push(`${grp.items.length} 项活动`);
+  return segs.join(" · ");
+}
+
+/* ============================================================================
+   Host Bridge & Native Actions
+   ============================================================================ */
+function applyThemeContext(ctx) {
+  if (!ctx) return;
+  if (ctx.theme) {
+    applyDocumentTheme(ctx.theme);
+    document.documentElement.setAttribute("data-theme", ctx.theme);
+  }
+  if (ctx.styles?.variables) applyHostStyleVariables(ctx.styles.variables);
+  if (ctx.styles?.css?.fonts) applyHostFonts(ctx.styles.css.fonts);
+}
+
+async function openNativeFile(uri, fallbackRelPath) {
+  if (uri && uri.startsWith("file://")) {
+    try {
+      const res = await app.request(
+        {
+          method: "com.google.antigravity/toggle-aux-pane",
+          params: { tabType: "fileView", uri },
+        },
+        passthroughSchema
+      );
+      if (!res?.isError) return;
+    } catch {
+      // Fall back to inline Diff tab in global view
+    }
+  }
+  if (fallbackRelPath) {
+    switchTab("diff");
+    state.selectedDiffPath = fallbackRelPath;
+    await fetchDiff(fallbackRelPath);
+  }
+}
+
+async function copyText(text, btn) {
+  try {
+    await navigator.clipboard.writeText(text);
+    if (btn) {
+      const prev = btn.textContent;
+      btn.textContent = "已复制";
+      setTimeout(() => { btn.textContent = prev; }, 1100);
+    }
+  } catch {
+    // Ignore restricted clipboard
+  }
+}
+
+/* ============================================================================
+   UI Rendering
+   ============================================================================ */
+function updateRunSelector() {
+  const runs = state.runs || [];
+  if (!runs.length) {
+    runSelectEl.innerHTML = '<option value="">暂无 codex-worker 任务</option>';
+    return;
+  }
+  runSelectEl.innerHTML = runs
+    .map((r) => {
+      const icon =
+        r.status === "running" ? "●" :
+        r.status === "completed" ? "✓" :
+        r.status === "failed" ? "✕" : "○";
+      const repo = r.repo_name ? `[${r.repo_name}] ` : "";
+      const age = r.status === "running" ? "运行中" : fmtRelTime(r.ended_at || r.started_at);
+      const label = `${icon} ${repo}${r.task_name}${age ? " · " + age : ""}`;
+      const sel = r.run_id === state.selectedRunId ? "selected" : "";
+      return `<option value="${escHtml(r.run_id)}" ${sel}>${escHtml(label)}</option>`;
+    })
+    .join("");
+}
+
+function updateTopStatus() {
+  const run = state.detail?.run;
+  if (!run) {
+    statusInlineEl.className = "status-inline";
+    statusInlineEl.innerHTML = "";
+    reviewBtnEl.style.display = "none";
+    return;
+  }
+  const st = run.status || "unknown";
+  const usage = state.detail?.parsed?.usage;
+  const tokStr =
+    usage && (usage.input_tokens || usage.output_tokens)
+      ? ` · ${fmtTokens(usage.input_tokens + usage.output_tokens)} tok`
+      : "";
+
+  if (st === "running") {
+    statusInlineEl.className = "status-inline running";
+    statusInlineEl.innerHTML = `<span class="dot pulse"></span>运行中 ${fmtElapsed(run.elapsed_sec)}`;
+  } else if (st === "failed") {
+    statusInlineEl.className = "status-inline failed";
+    statusInlineEl.innerHTML = `<span class="dot"></span>失败 · exit ${escHtml(run.exit_code ?? "?")}`;
+  } else if (st === "completed") {
+    statusInlineEl.className = "status-inline completed";
+    statusInlineEl.innerHTML = `<span class="dot ok"></span>已完成 ${fmtElapsed(run.elapsed_sec)}${tokStr}`;
+  } else {
+    statusInlineEl.className = "status-inline";
+    statusInlineEl.textContent = st === "spec_only" ? "仅任务单" : "已停止";
+  }
+
+  if (state.canMessage && (st === "completed" || st === "failed")) {
+    reviewBtnEl.style.display = "inline-flex";
+    reviewBtnEl.textContent = st === "failed" ? "排查报错" : "验收";
+  } else {
+    reviewBtnEl.style.display = "none";
+  }
+}
+
+function computeConvSig(detail) {
+  const r = detail?.run;
+  const p = detail?.parsed;
+  const items = p?.timeline || [];
+  const last = items[items.length - 1];
+  return JSON.stringify([
+    r?.run_id,
+    r?.status,
+    r?.events_bytes,
+    items.length,
+    last?.id,
+    last?.status,
+    last?.output?.length,
+    p?.todo_items?.length,
+    p?.todo_items?.filter((t) => t.completed).length,
+    state.activeTab,
+    state.search,
+    state.expandedGroups.size,
+    state.expandedCmds.size,
+    JSON.stringify(state.groupFilters),
+  ]);
+}
+
+function renderActivityDrawer(grp, q) {
+  const gFilter = state.groupFilters[grp.id] || "all";
+  let items = grp.items;
+  if (q) items = items.filter((it) => itemMatchesQuery(it, q));
+  if (gFilter === "failed") items = items.filter((it) => it.status === "failed" || it.kind === "warning");
+  if (gFilter === "edits") items = items.filter((it) => it.kind === "file_change");
+
+  const parts = [];
+  if (grp.items.length > 8 && !q) {
+    parts.push(`
+      <div class="drawer-tools-bar">
+        <button class="chip-mini ${gFilter === "all" ? "active" : ""}" data-gfilter="${escHtml(grp.id)}:all">全部 (${grp.items.length})</button>
+        ${grp.workspaceFiles.size ? `<button class="chip-mini ${gFilter === "edits" ? "active" : ""}" data-gfilter="${escHtml(grp.id)}:edits">文件修改</button>` : ""}
+        ${grp.cmdFailed ? `<button class="chip-mini ${gFilter === "failed" ? "active" : ""}" data-gfilter="${escHtml(grp.id)}:failed">仅失败 (${grp.cmdFailed})</button>` : ""}
+      </div>`);
+  }
+
+  for (const it of items) {
+    if (it.kind === "reasoning") {
+      parts.push(`<div class="thought-line">💭 ${formatInlineMarkdown(it.text.replace(/\n+/g, " · "))}</div>`);
+    } else if (it.kind === "command") {
+      const open = state.expandedCmds.has(it.id) || (Boolean(q) && itemMatchesQuery(it, q));
+      const cls = it.status === "failed" ? "failed" : it.status === "running" ? "running" : "";
+      const stHtml =
+        it.status === "running"
+          ? '<span class="cmd-st run"><span class="spinner"></span>运行中</span>'
+          : it.status === "failed"
+          ? `<span class="cmd-st err">✗ ${escHtml(it.exit_code)}</span>`
+          : `<span class="cmd-st ok">✓${it.output_lines ? " " + it.output_lines + "L" : ""}</span>`;
+      const multi = it.cmd_lines > 1 ? `<span class="cmd-tag">${it.cmd_lines}L</span>` : "";
+
+      parts.push(`
+        <div class="cmd-row ${cls}">
+          <button class="cmd-row-head" data-toggle-cmd="${escHtml(it.id)}">
+            <span class="chev ${open ? "open" : ""}">▸</span>
+            <span class="cmd-seq">#${it.seq}</span>
+            <span class="cmd-text">${escHtml(it.summary)}</span>
+            ${multi}
+            ${stHtml}
+          </button>
+          ${
+            open
+              ? `<div class="cmd-row-body">
+                  <div>
+                    <div class="code-cap">
+                      <span>Command</span>
+                      <button class="btn sm ghost" data-copy-cmd="${escHtml(it.id)}">复制</button>
+                    </div>
+                    <pre class="code-box">${escHtml(it.full_command)}</pre>
+                  </div>
+                  ${
+                    it.output
+                      ? `<div>
+                          <div class="code-cap">
+                            <span>Output (${it.output_lines} lines${it.output_truncated ? ", truncated" : ""})</span>
+                            <button class="btn sm ghost" data-copy-out="${escHtml(it.id)}">复制</button>
+                          </div>
+                          <pre class="code-box">${escHtml(it.output)}</pre>
+                        </div>`
+                      : '<div style="font-size:11px;color:var(--fg-3);">（无输出）</div>'
+                  }
+                </div>`
+              : ""
+          }
+        </div>`);
+    } else if (it.kind === "file_change") {
+      for (const f of it.files || []) {
+        const k = (f.kind || "update").toLowerCase();
+        const badge = k === "add" ? "ADD" : k === "delete" ? "DEL" : "EDIT";
+        parts.push(`
+          <div class="step-file-line">
+            <span class="file-badge ${escHtml(k)}">${badge}</span>
+            <button class="file-link-btn" data-open-uri="${escHtml(f.uri)}" data-rel-path="${escHtml(f.rel_path)}">${escHtml(f.rel_path)}</button>
+          </div>`);
+      }
+    } else if (it.kind === "mcp") {
+      parts.push(`<div class="thought-line">🔌 MCP <code>${escHtml(it.label)}</code> (${escHtml(it.status)})</div>`);
+    } else if (it.kind === "web_search") {
+      parts.push(`<div class="thought-line">🌐 搜索: ${escHtml(it.query)}</div>`);
+    } else if (it.kind === "warning") {
+      parts.push(`<div class="alert-box warning">⚠️ ${escHtml(it.text)}</div>`);
+    }
+  }
+
+  return `<div class="activity-drawer">${parts.join("")}</div>`;
+}
+
+function renderConversation() {
+  const detail = state.detail;
+  const run = detail?.run;
+  state.codeCopyStore.clear();
+
+  if (!run) {
+    contentEl.innerHTML = `
+      <div class="empty-state">
+        <div class="empty-title">等待 codex-worker 任务</div>
+        <div class="empty-hint">使用 <code>codex-worker</code> 派发任务后，会以原生对话流形式实时展示 Codex 的汇报、折叠步骤与文件改动。</div>
+      </div>`;
+    return;
+  }
+
+  const parsed = detail.parsed || {};
+  const timeline = parsed.timeline || [];
+  const todos = parsed.todo_items || [];
+  const blocks = buildConversationBlocks(timeline);
+  const q = state.search.trim().toLowerCase();
+  const isRunning = run.status === "running";
+
+  const parts = ['<div class="conv-container">'];
+
+  // 1. Top Architect / Task Prompt Bubble
+  const snippet = extractSpecSnippet(detail.spec_text);
+  const metaParts = [];
+  if (run.repo_name) metaParts.push(run.repo_name);
+  if (run.model) metaParts.push(run.model);
+  if (run.effort) metaParts.push(run.effort);
+  if (run.tier) metaParts.push(run.tier);
+  if (run.sandbox) metaParts.push(run.sandbox);
+  const usage = parsed.usage;
+  if (usage && usage.input_tokens > 0 && usage.cached_input_tokens > 0) {
+    metaParts.push(`${Math.round((usage.cached_input_tokens * 100) / usage.input_tokens)}% cached`);
+  }
+
+  parts.push(`
+    <div class="task-bubble">
+      <div class="task-bubble-head">
+        <div class="task-bubble-title" title="${escHtml(run.task_name)}">📌 ${escHtml(run.task_name)}</div>
+        <button class="btn sm ghost" id="openSpecTabBtn">任务单 →</button>
+      </div>
+      ${snippet ? `<div class="task-bubble-snippet">${escHtml(snippet)}</div>` : ""}
+      <div class="task-bubble-foot">
+        <div class="meta-inline">${metaParts.map((m) => `<span>${escHtml(m)}</span>`).join(" · ")}</div>
+      </div>
+    </div>`);
+
+  // 2. Plan checklist (if Codex emitted todo_list)
+  if (todos.length) {
+    const doneCount = todos.filter((t) => t.completed).length;
+    parts.push(`
+      <div class="plan-box">
+        <div class="plan-head"><span>执行计划</span><span>${doneCount} / ${todos.length}</span></div>
+        ${todos
+          .map(
+            (t) =>
+              `<div class="plan-row ${t.completed ? "done" : ""}"><span>${t.completed ? "☑" : "☐"}</span><span>${escHtml(t.text)}</span></div>`
+          )
+          .join("")}
+      </div>`);
+  }
+
+  // 3. Empty states for legacy or just-started runs
+  if (!blocks.length) {
+    if (!run.has_events && !isRunning) {
+      parts.push(`
+        <div class="empty-state">
+          <div class="empty-title">该历史任务未记录流式事件</div>
+          <div class="empty-hint">这是启用流式事件前运行的任务，请切换到「变更」查看 Git Diff，或切换到「任务单」阅读完整 Spec 与 Summary。</div>
+        </div>`);
+    } else if (isRunning) {
+      parts.push(`
+        <div class="live-working-row">
+          <span class="spinner"></span>
+          <span>Codex 正在读取任务单并开始分析工作区…</span>
+        </div>`);
+    }
+    parts.push("</div>");
+    contentEl.innerHTML = parts.join("");
+    return;
+  }
+
+  // 4. Conversation blocks (Messages + Collapsed Activity Accordions)
+  blocks.forEach((blk, idx) => {
+    if (blk.type === "message") {
+      if (q && !itemMatchesQuery(blk.item, q)) return;
+      parts.push(`
+        <div class="assistant-turn md-prose">
+          ${renderMarkdown(blk.item.text)}
+        </div>`);
+      return;
+    }
+
+    if (blk.type === "error") {
+      if (q && !itemMatchesQuery(blk.item, q)) return;
+      parts.push(`<div class="alert-box error">❌ ${escHtml(blk.item.text)}</div>`);
+      return;
+    }
+
+    if (blk.type === "activity") {
+      if (q && !blk.items.some((it) => itemMatchesQuery(it, q))) return;
+      const isLiveTail = isRunning && idx === blocks.length - 1;
+      const isOpen = Boolean(q) || state.expandedGroups.has(blk.id);
+      const labelHtml = buildGroupLabelHtml(blk, isLiveTail);
+      const files = Array.from(blk.workspaceFiles.values());
+      const showAllChips = state.expandedFileChips.has(blk.id);
+      const visibleFiles = showAllChips ? files : files.slice(0, 5);
+      const hiddenCount = files.length - visibleFiles.length;
+
+      parts.push(`
+        <div class="activity-group">
+          <button class="activity-toggle ${isLiveTail ? "live" : ""}" data-toggle-group="${escHtml(blk.id)}">
+            ${isLiveTail ? '<span class="spinner"></span>' : `<span class="chev ${isOpen ? "open" : ""}">▸</span>`}
+            <span class="activity-summary-text">${labelHtml}</span>
+            ${isLiveTail ? `<span class="activity-count-tag">${blk.items.length} 步</span>` : ""}
+          </button>
+          ${
+            !isOpen && files.length > 0
+              ? `<div class="file-chips">
+                  ${visibleFiles
+                    .map((f) => {
+                      const k = (f.kind || "update").toLowerCase();
+                      return `<button class="file-chip" data-open-uri="${escHtml(f.uri)}" data-rel-path="${escHtml(f.rel_path)}" title="${escHtml(f.rel_path)}"><span class="fc-dot ${escHtml(k)}"></span>${escHtml(basename(f.rel_path))}</button>`;
+                    })
+                    .join("")}
+                  ${
+                    hiddenCount > 0
+                      ? `<button class="file-chip" data-more-files="${escHtml(blk.id)}">+${hiddenCount} 个文件</button>`
+                      : ""
+                  }
+                </div>`
+              : ""
+          }
+          ${isOpen ? renderActivityDrawer(blk, q) : ""}
+        </div>`);
+    }
+  });
+
+  // If currently running and the last block was a completed message, show live spinner below it
+  if (isRunning && blocks.length && blocks[blocks.length - 1].type === "message") {
+    parts.push(`
+      <div class="live-working-row">
+        <span class="spinner"></span>
+        <span>Codex 正在思考下一步…</span>
+      </div>`);
+  }
+
+  parts.push("</div>");
+
+  const prevScrollTop = contentEl.scrollTop;
+  const nearBottom = contentEl.scrollHeight - contentEl.scrollTop - contentEl.clientHeight < 72;
+  contentEl.innerHTML = parts.join("");
+
+  if (isRunning && (state.autoFollowScroll || nearBottom)) {
+    contentEl.scrollTop = contentEl.scrollHeight;
+    jumpBtnEl.style.display = "none";
+  } else {
+    contentEl.scrollTop = prevScrollTop;
+  }
+}
+
+function renderDiffLines(diffText) {
+  if (!diffText) {
+    return '<div style="padding:18px;color:var(--fg-3);text-align:center;">暂无工作区 Diff 变更</div>';
+  }
+  return diffText
+    .split("\n")
+    .map((ln) => {
+      let cls = "";
+      if (ln.startsWith("diff --git") || ln.startsWith("--- ") || ln.startsWith("+++ ")) cls = "meta";
+      else if (ln.startsWith("@@")) cls = "hunk";
+      else if (ln.startsWith("+")) cls = "add";
+      else if (ln.startsWith("-")) cls = "del";
+      return `<div class="dl ${cls}">${escHtml(ln || " ")}</div>`;
+    })
+    .join("");
+}
+
+function renderDiffTab() {
+  const detail = state.detail;
+  const run = detail?.run;
+  const git = detail?.git || { is_git: false, files: [] };
+
+  if (!run || !run.work_dir) {
+    contentEl.innerHTML = '<div class="empty-state"><div class="empty-title">未关联工作区目录</div></div>';
+    return;
+  }
+  if (!git.is_git) {
+    contentEl.innerHTML = `<div class="empty-state"><div class="empty-title">当前目录不是 Git 仓库</div><div class="empty-hint">${escHtml(run.work_dir)}</div></div>`;
+    return;
+  }
+
+  const files = git.files || [];
+  const allSelected = state.selectedDiffPath === "__ALL__";
+  const fileRows = [
+    `<div class="diff-file-row ${allSelected ? "selected" : ""}" data-diff-path="__ALL__">
+       <span class="file-badge update">ALL</span>
+       <span class="diff-file-name">全部工作区 Diff（${escHtml(git.branch || "HEAD")}）</span>
+       <span class="tab-badge">${files.length}</span>
+     </div>`,
+    ...files.map((f) => {
+      const sel = state.selectedDiffPath === f.rel_path ? "selected" : "";
+      const code = f.code || "M";
+      const badgeCls = code === "??" || code === "A" ? "add" : code === "D" ? "delete" : "update";
+      const stats = [
+        f.added != null ? `<span class="stat-add">+${f.added}</span>` : "",
+        f.deleted != null ? `<span class="stat-del">-${f.deleted}</span>` : "",
+      ].join(" ");
+      return `
+        <div class="diff-file-row ${sel}" data-diff-path="${escHtml(f.rel_path)}">
+          <span class="file-badge ${badgeCls}">${escHtml(code)}</span>
+          <span class="diff-file-name" title="${escHtml(f.rel_path)}">${escHtml(f.rel_path)}</span>
+          ${stats}
+          <button class="btn sm" data-open-uri="${escHtml(f.uri)}" data-rel-path="${escHtml(f.rel_path)}">打开</button>
+        </div>`;
+    }),
+  ];
+
+  const diffTitle = allSelected ? "git diff (all tracked changes)" : state.selectedDiffPath;
+  const diffBody = state.diffLoading
+    ? '<div style="padding:20px;text-align:center;color:var(--fg-2);"><span class="spinner"></span> 加载 Diff 中…</div>'
+    : renderDiffLines(state.diffCache?.diff || "");
+
+  contentEl.innerHTML = `
+    <div class="diff-layout">
+      <div class="file-list">${fileRows.join("")}</div>
+      <div class="diff-viewer">
+        <div class="diff-viewer-head">
+          <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${escHtml(diffTitle)}</span>
+          <button class="btn sm" id="reloadDiffBtn">刷新</button>
+        </div>
+        <div class="diff-lines">${diffBody}</div>
+      </div>
+    </div>`;
+}
+
+function renderDocsTab() {
+  const detail = state.detail;
+  const run = detail?.run;
+  state.codeCopyStore.clear();
+
+  if (!run) {
+    contentEl.innerHTML = '<div class="empty-state"><div class="empty-title">暂无任务单</div></div>';
+    return;
+  }
+  const hasSummary = Boolean(detail.summary_text);
+  const hasSpec = Boolean(detail.spec_text);
+  if (state.activeDoc === "summary" && !hasSummary && hasSpec) {
+    state.activeDoc = "spec";
+  }
+
+  const text = state.activeDoc === "summary" ? detail.summary_text : detail.spec_text;
+  const filePath = state.activeDoc === "summary" ? run.summary_file : run.spec_file;
+  const uri = filePath ? "file://" + encodeURI(filePath) : "";
+
+  const bodyHtml = !text
+    ? `<div class="empty-state"><div class="empty-title">${state.activeDoc === "summary" ? "尚未生成总结汇报" : "未找到任务契约文件"}</div></div>`
+    : state.docRawMode
+    ? `<pre class="doc-raw">${escHtml(text)}</pre>`
+    : `<div class="doc-card md-prose">${renderMarkdown(text)}</div>`;
+
+  contentEl.innerHTML = `
+    <div class="docs-shell">
+      <div class="doc-toolbar">
+        <div class="segmented">
+          <button class="seg-btn ${state.activeDoc === "summary" ? "active" : ""}" data-doc="summary">Codex 汇报</button>
+          <button class="seg-btn ${state.activeDoc === "spec" ? "active" : ""}" data-doc="spec">任务契约 (Spec)</button>
+        </div>
+        <div style="display:flex;align-items:center;gap:6px;">
+          <div class="segmented">
+            <button class="seg-btn ${!state.docRawMode ? "active" : ""}" data-doc-mode="rendered">排版</button>
+            <button class="seg-btn ${state.docRawMode ? "active" : ""}" data-doc-mode="raw">原文</button>
+          </div>
+          ${uri ? `<button class="btn sm" data-open-uri="${escHtml(uri)}">打开文件</button>` : ""}
+          ${text ? `<button class="btn sm" id="copyDocBtn">复制</button>` : ""}
+        </div>
+      </div>
+      ${bodyHtml}
+    </div>`;
+}
+
+function renderCurrentTab(force = false) {
+  const detail = state.detail;
+  cntDiffEl.textContent = String(detail?.git?.files?.length || 0);
+  searchToggleBtnEl.style.display = state.activeTab === "conversation" ? "inline-flex" : "none";
+  if (state.activeTab !== "conversation") {
+    searchDrawerEl.style.display = "none";
+  } else {
+    searchDrawerEl.style.display = state.searchOpen ? "flex" : "none";
+  }
+
+  if (state.activeTab === "conversation") {
+    const sig = computeConvSig(detail);
+    if (!force && sig === state.lastRenderSig) return;
+    state.lastRenderSig = sig;
+    renderConversation();
+  } else if (state.activeTab === "diff") {
+    renderDiffTab();
+  } else {
+    renderDocsTab();
+  }
+}
+
+async function fetchDiff(targetPath) {
+  const workDir = state.detail?.run?.work_dir;
+  if (!workDir) return;
+  state.diffLoading = true;
+  if (state.activeTab === "diff") renderDiffTab();
+  try {
+    const args = { work_dir: workDir };
+    if (targetPath && targetPath !== "__ALL__") args.rel_path = targetPath;
+    const res = await app.callServerTool({
+      name: "codex_monitor_get_diff",
+      arguments: args,
+    });
+    state.diffCache = res?.structuredContent || { diff: "" };
+  } catch (e) {
+    state.diffCache = { diff: `加载失败: ${e?.message || e}` };
+  } finally {
+    state.diffLoading = false;
+    if (state.activeTab === "diff") renderDiffTab();
+  }
+}
+
+async function pollNow(forceRender = false) {
+  if (state.pollInFlight) return;
+  state.pollInFlight = true;
+  try {
+    const args = { include_docs: true };
+    if (state.selectedRunId) args.run_id = state.selectedRunId;
+    else if (state.initialEventsFile) args.events_file = state.initialEventsFile;
+    if (state.filterWorkDir && !state.userPinnedRun) args.work_dir = state.filterWorkDir;
+
+    const res = await app.callServerTool({
+      name: "codex_monitor_get_run",
+      arguments: args,
+    });
+    const detail = res?.structuredContent;
+    if (!detail) return;
+
+    const runs = detail.runs || [];
+    state.runs = runs;
+
+    const liveRun = runs.find((r) => r.status === "running");
+    if (!state.userPinnedRun && liveRun && liveRun.run_id !== detail.run?.run_id) {
+      state.selectedRunId = liveRun.run_id;
+      state.pollInFlight = false;
+      await pollNow(true);
+      return;
+    }
+
+    if (detail.run?.run_id) state.selectedRunId = detail.run.run_id;
+    state.detail = detail;
+    updateRunSelector();
+    updateTopStatus();
+    renderCurrentTab(forceRender);
+
+    const isRunning = detail.run?.status === "running";
+    scheduleNextPoll(isRunning ? 1500 : 5000);
+  } catch {
+    scheduleNextPoll(3500);
+  } finally {
+    state.pollInFlight = false;
+  }
+}
+
+function scheduleNextPoll(delayMs) {
+  if (state.pollTimer) {
+    clearTimeout(state.pollTimer);
+    state.pollTimer = null;
+  }
+  if (!state.liveEnabled) return;
+  state.pollTimer = setTimeout(() => pollNow(false), delayMs);
+}
+
+function switchTab(tab) {
+  state.activeTab = tab;
+  document.querySelectorAll(".tab").forEach((el) => {
+    el.classList.toggle("active", el.dataset.tab === tab);
+  });
+  renderCurrentTab(true);
+  if (tab === "diff" && state.detail?.run?.work_dir) {
+    fetchDiff(state.selectedDiffPath);
+  }
+}
+
+// Event Listeners
+runSelectEl.addEventListener("change", () => {
+  state.selectedRunId = runSelectEl.value;
+  state.userPinnedRun = true;
+  state.expandedGroups.clear();
+  state.expandedCmds.clear();
+  state.expandedFileChips.clear();
+  state.groupFilters = {};
+  state.selectedDiffPath = "__ALL__";
+  state.diffCache = null;
+  state.lastRenderSig = "";
+  pollNow(true);
+});
+
+liveBtnEl.addEventListener("click", () => {
+  state.liveEnabled = !state.liveEnabled;
+  liveBtnEl.classList.toggle("live-on", state.liveEnabled);
+  liveBtnEl.textContent = state.liveEnabled ? "● Live" : "⏸ Paused";
+  if (state.liveEnabled) {
+    pollNow(true);
+  } else if (state.pollTimer) {
+    clearTimeout(state.pollTimer);
+    state.pollTimer = null;
+  }
+});
+
+refreshBtnEl.addEventListener("click", async () => {
+  await pollNow(true);
+  if (state.activeTab === "diff" && state.detail?.run?.work_dir) {
+    await fetchDiff(state.selectedDiffPath);
+  }
+});
+
+reviewBtnEl.addEventListener("click", async () => {
+  const run = state.detail?.run;
+  if (!run || !state.canMessage) return;
+  const prompt =
+    run.status === "failed"
+      ? `Codex 任务 ${run.task_name} 执行失败，请读取 ${run.events_file || run.summary_file} 并检查工作区状态，帮我定位原因。`
+      : `Codex 任务 ${run.task_name} 已完成，请按 codex-worker Stage 4 检查 git diff、读取 ${run.summary_file || run.events_file} 并运行验收测试。`;
+  try {
+    await app.sendMessage({ role: "user", content: [{ type: "text", text: prompt }] });
+  } catch {
+    // Ignore
+  }
+});
+
+document.querySelectorAll(".tab").forEach((btn) => {
+  btn.addEventListener("click", () => switchTab(btn.dataset.tab));
+});
+
+searchToggleBtnEl.addEventListener("click", () => {
+  state.searchOpen = !state.searchOpen;
+  searchDrawerEl.style.display = state.searchOpen ? "flex" : "none";
+  if (state.searchOpen) {
+    searchInputEl.focus();
+  } else if (state.search) {
+    state.search = "";
+    searchInputEl.value = "";
+    renderCurrentTab(true);
+  }
+});
+
+clearSearchBtnEl.addEventListener("click", () => {
+  state.searchOpen = false;
+  state.search = "";
+  searchInputEl.value = "";
+  searchDrawerEl.style.display = "none";
+  renderCurrentTab(true);
+});
+
+searchInputEl.addEventListener("input", () => {
+  state.search = searchInputEl.value;
+  renderCurrentTab(true);
+});
+
+contentEl.addEventListener("scroll", () => {
+  if (state.activeTab !== "conversation") return;
+  const nearBottom = contentEl.scrollHeight - contentEl.scrollTop - contentEl.clientHeight < 72;
+  state.autoFollowScroll = nearBottom;
+  const isRunning = state.detail?.run?.status === "running";
+  jumpBtnEl.style.display = isRunning && !nearBottom ? "inline-flex" : "none";
+});
+
+jumpBtnEl.addEventListener("click", () => {
+  state.autoFollowScroll = true;
+  contentEl.scrollTop = contentEl.scrollHeight;
+  jumpBtnEl.style.display = "none";
+});
+
+contentEl.addEventListener("click", async (e) => {
+  const openBtn = e.target.closest("[data-open-uri]");
+  if (openBtn) {
+    e.preventDefault();
+    e.stopPropagation();
+    await openNativeFile(openBtn.dataset.openUri, openBtn.dataset.relPath || "");
+    return;
+  }
+
+  const extLink = e.target.closest("[data-external-url]");
+  if (extLink) {
+    e.preventDefault();
+    if (state.canOpenLinks) {
+      try { await app.openLink({ url: extLink.dataset.externalUrl }); } catch {}
+    }
+    return;
+  }
+
+  if (e.target.closest("#openSpecTabBtn")) {
+    state.activeDoc = "spec";
+    switchTab("docs");
+    return;
+  }
+
+  const grpBtn = e.target.closest("[data-toggle-group]");
+  if (grpBtn) {
+    const gid = grpBtn.dataset.toggleGroup;
+    if (state.expandedGroups.has(gid)) state.expandedGroups.delete(gid);
+    else state.expandedGroups.add(gid);
+    renderCurrentTab(true);
+    return;
+  }
+
+  const moreFilesBtn = e.target.closest("[data-more-files]");
+  if (moreFilesBtn) {
+    state.expandedFileChips.add(moreFilesBtn.dataset.moreFiles);
+    renderCurrentTab(true);
+    return;
+  }
+
+  const gFilterBtn = e.target.closest("[data-gfilter]");
+  if (gFilterBtn) {
+    const [gid, mode] = gFilterBtn.dataset.gfilter.split(":");
+    state.groupFilters[gid] = mode;
+    renderCurrentTab(true);
+    return;
+  }
+
+  const cmdBtn = e.target.closest("[data-toggle-cmd]");
+  if (cmdBtn) {
+    const cid = cmdBtn.dataset.toggleCmd;
+    if (state.expandedCmds.has(cid)) state.expandedCmds.delete(cid);
+    else state.expandedCmds.add(cid);
+    renderCurrentTab(true);
+    return;
+  }
+
+  const copyStoreBtn = e.target.closest("[data-copy-store]");
+  if (copyStoreBtn) {
+    const txt = state.codeCopyStore.get(copyStoreBtn.dataset.copyStore) || "";
+    copyText(txt, copyStoreBtn);
+    return;
+  }
+
+  const copyCmdBtn = e.target.closest("[data-copy-cmd]");
+  if (copyCmdBtn) {
+    e.stopPropagation();
+    const item = (state.detail?.parsed?.timeline || []).find((x) => x.id === copyCmdBtn.dataset.copyCmd);
+    if (item) copyText(item.full_command || "", copyCmdBtn);
+    return;
+  }
+
+  const copyOutBtn = e.target.closest("[data-copy-out]");
+  if (copyOutBtn) {
+    e.stopPropagation();
+    const item = (state.detail?.parsed?.timeline || []).find((x) => x.id === copyOutBtn.dataset.copyOut);
+    if (item) copyText(item.output || "", copyOutBtn);
+    return;
+  }
+
+  const diffRow = e.target.closest("[data-diff-path]");
+  if (diffRow) {
+    state.selectedDiffPath = diffRow.dataset.diffPath;
+    await fetchDiff(state.selectedDiffPath);
+    return;
+  }
+
+  if (e.target.closest("#reloadDiffBtn")) {
+    await fetchDiff(state.selectedDiffPath);
+    return;
+  }
+
+  const docBtn = e.target.closest("[data-doc]");
+  if (docBtn) {
+    state.activeDoc = docBtn.dataset.doc;
+    renderDocsTab();
+    return;
+  }
+
+  const docModeBtn = e.target.closest("[data-doc-mode]");
+  if (docModeBtn) {
+    state.docRawMode = docModeBtn.dataset.docMode === "raw";
+    renderDocsTab();
+    return;
+  }
+
+  const copyDocBtn = e.target.closest("#copyDocBtn");
+  if (copyDocBtn) {
+    const text = state.activeDoc === "summary" ? state.detail?.summary_text : state.detail?.spec_text;
+    copyText(text || "", copyDocBtn);
+    return;
+  }
+});
+
+// Register MCP App handlers BEFORE connect()
+app.onhostcontextchanged = (ctx) => applyThemeContext(ctx);
+
+app.ontoolinput = ({ arguments: args }) => {
+  if (args?.work_dir) state.filterWorkDir = args.work_dir;
+  if (args?.run_id) {
+    state.selectedRunId = args.run_id;
+    state.userPinnedRun = true;
+  }
+  if (args?.events_file) state.initialEventsFile = args.events_file;
+};
+
+app.ontoolresult = (result) => {
+  const sc = result?.structuredContent;
+  if (sc) {
+    if (sc.initialFilterWorkDir) state.filterWorkDir = sc.initialFilterWorkDir;
+    if (sc.initialRunId && !state.userPinnedRun) state.selectedRunId = sc.initialRunId;
+    if (sc.initialEventsFile) state.initialEventsFile = sc.initialEventsFile;
+    if (Array.isArray(sc.runs)) {
+      state.runs = sc.runs;
+      updateRunSelector();
+    }
+  }
+  pollNow(true);
+};
+
+async function boot() {
+  await app.connect();
+  applyThemeContext(app.getHostContext());
+  const caps = app.getHostCapabilities();
+  state.canMessage = Boolean(caps?.message);
+  state.canOpenLinks = Boolean(caps?.openLinks);
+  await pollNow(true);
+}
+
+boot().catch((err) => {
+  contentEl.innerHTML = `<div class="alert-box error">连接 MCP Host 失败: ${escHtml(err?.message || err)}</div>`;
+});
+  </script>
+</body>
+</html>
