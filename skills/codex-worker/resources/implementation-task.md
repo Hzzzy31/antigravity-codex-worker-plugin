@@ -4,10 +4,11 @@
 <!-- State clearly in 1-3 sentences what feature or refactoring is being built and why. -->
 
 ## 2. Scope & File Boundaries
+<!-- Cite exact relative paths, symbol names, and line ranges — do NOT paste large blocks of existing source code. -->
 - **Files to Create / Modify**:
-  - `path/to/target_file` — purpose of changes
+  - `path/to/target_file` (symbols/lines) — purpose of changes
 - **Read-Only Reference Files** (inspect for types/conventions, do NOT modify):
-  - `path/to/reference_file`
+  - `path/to/reference_file` (symbols/lines)
 - **Strict Constraints (Forbidden Actions)**:
   - Do NOT modify files outside the allowed scope above unless strictly required for compilation (if so, document why in your summary).
   - Do NOT run `git commit`, `git push`, `git reset --hard`, or `git checkout --`. Leave all edits unstaged in the working tree for architectural review.

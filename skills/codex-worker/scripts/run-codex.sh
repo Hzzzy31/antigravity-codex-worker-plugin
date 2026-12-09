@@ -18,6 +18,7 @@ REASONING_SUMMARY="${CODEX_WORKER_SUMMARY:-concise}"
 SERVICE_TIER="${CODEX_WORKER_TIER:-}"
 RESPONSE_LANG="${CODEX_WORKER_LANG:-}"
 RESUME_LAST=0
+RESUME_SESSION=""
 SKIP_GIT_CHECK=0
 RAW_OUTPUT=0
 IMAGES=()
@@ -35,6 +36,7 @@ while [[ $# -gt 0 ]]; do
     --service-tier|--speed) SERVICE_TIER="$2"; shift 2 ;;
     --lang)                 RESPONSE_LANG="$2"; shift 2 ;;
     --resume-last)          RESUME_LAST=1; shift ;;
+    --resume|--resume-session) RESUME_SESSION="$2"; shift 2 ;;
     --skip-git-check)       SKIP_GIT_CHECK=1; shift ;;
     --raw-output)           RAW_OUTPUT=1; shift ;;
     --image)                IMAGES+=("$2"); shift 2 ;;
@@ -44,6 +46,11 @@ while [[ $# -gt 0 ]]; do
       ;;
   esac
 done
+
+if [[ "$RESUME_LAST" -eq 1 && -n "$RESUME_SESSION" ]]; then
+  echo "[CODEX-WORKER] Cannot combine --resume-last and --resume <thread-id>." >&2
+  exit 2
+fi
 
 if [[ -z "$SPEC_FILE" || -z "$SUMMARY_FILE" ]]; then
   echo "[CODEX-WORKER] --spec-file and --summary-file are required." >&2
@@ -114,6 +121,7 @@ finish_run() {
     python3 "$REGISTRY_HELPER" finish \
       --registry "$REGISTRY_PATH" \
       --run-id "$RUN_ID" \
+      --events-file "$EVENTS_FILE" \
       --exit-code "$rc" >/dev/null 2>&1 || true
   fi
 }
@@ -138,6 +146,8 @@ if [[ -f "$REGISTRY_HELPER" ]] && command -v python3 >/dev/null 2>&1; then
   )
   if [[ "$RESUME_LAST" -eq 1 ]]; then
     REG_ARGS+=("--resume-last")
+  elif [[ -n "$RESUME_SESSION" ]]; then
+    REG_ARGS+=("--resumed-from" "$RESUME_SESSION")
   fi
   if python3 "$REGISTRY_HELPER" "${REG_ARGS[@]}" >/dev/null 2>&1; then
     REGISTERED=1
@@ -147,6 +157,8 @@ fi
 ARGS=("exec" "--cd" "$WORK_DIR" "--sandbox" "$SANDBOX" "--color" "never")
 if [[ "$RESUME_LAST" -eq 1 ]]; then
   ARGS+=("resume" "--last")
+elif [[ -n "$RESUME_SESSION" ]]; then
+  ARGS+=("resume")
 fi
 if [[ "$USE_FORMATTER" -eq 1 ]]; then
   ARGS+=("--json")
@@ -171,11 +183,22 @@ if [[ ${#IMAGES[@]} -gt 0 ]]; then
     ARGS+=("--image" "$img")
   done
 fi
-ARGS+=("--output-last-message" "$SUMMARY_FILE" "-")
+ARGS+=("--output-last-message" "$SUMMARY_FILE")
+if [[ -n "$RESUME_SESSION" ]]; then
+  ARGS+=("$RESUME_SESSION")
+fi
+ARGS+=("-")
+
+RESUME_LABEL="fresh"
+if [[ "$RESUME_LAST" -eq 1 ]]; then
+  RESUME_LABEL="last"
+elif [[ -n "$RESUME_SESSION" ]]; then
+  RESUME_LABEL="$RESUME_SESSION"
+fi
 
 echo "[CODEX-WORKER] Binary  : $CODEX_BIN"
 echo "[CODEX-WORKER] WorkDir : $WORK_DIR"
-echo "[CODEX-WORKER] Config  : sandbox=$SANDBOX | resume=$RESUME_LAST | model=${MODEL:-(default)} | effort=${REASONING_EFFORT:-(default)} | tier=${SERVICE_TIER:-(default)} | summary=${REASONING_SUMMARY:-(default)} | lang=${RESPONSE_LANG:-none}"
+echo "[CODEX-WORKER] Config  : sandbox=$SANDBOX | resume=$RESUME_LABEL | model=${MODEL:-(default)} | effort=${REASONING_EFFORT:-(default)} | tier=${SERVICE_TIER:-(default)} | summary=${REASONING_SUMMARY:-(default)} | lang=${RESPONSE_LANG:-none}"
 echo "[CODEX-WORKER] Spec    : $SPEC_FILE"
 echo "[CODEX-WORKER] Summary : $SUMMARY_FILE"
 if [[ "$USE_FORMATTER" -eq 1 ]]; then
@@ -211,6 +234,8 @@ if [[ "$USE_FORMATTER" -eq 1 ]]; then
   )
   if [[ "$RESUME_LAST" -eq 1 ]]; then
     FMT_ARGS+=("--resume-last")
+  elif [[ -n "$RESUME_SESSION" ]]; then
+    FMT_ARGS+=("--resume-session" "$RESUME_SESSION")
   fi
   (
     cd "$WORK_DIR"

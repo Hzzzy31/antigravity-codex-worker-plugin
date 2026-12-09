@@ -1972,18 +1972,24 @@ function renderConversation() {
 
   // Swarm o2-goal card at top
   const snippet = extractSpecSnippet(detail.spec_text);
-  const tags = [];
-  if (run.repo_name) tags.push(run.repo_name);
-  if (run.model) tags.push(run.model);
-  if (run.effort) tags.push(run.effort);
-  if (run.tier) tags.push(run.tier);
-  if (run.elapsed_sec) tags.push(fmtElapsed(run.elapsed_sec));
+  const tagHtmls = [];
+  if (run.repo_name) tagHtmls.push(`<span class="mtag">${escHtml(run.repo_name)}</span>`);
+  if (run.resume_last || run.resumed_from) tagHtmls.push('<span class="mtag conv-tag">resumed</span>');
+  if (run.model) tagHtmls.push(`<span class="mtag">${escHtml(run.model)}</span>`);
+  if (run.effort) tagHtmls.push(`<span class="mtag">${escHtml(run.effort)}</span>`);
+  if (run.tier) tagHtmls.push(`<span class="mtag">${escHtml(run.tier)}</span>`);
+  if (run.elapsed_sec) tagHtmls.push(`<span class="mtag">${escHtml(fmtElapsed(run.elapsed_sec))}</span>`);
   const usage = parsed.usage;
   if (usage && (usage.input_tokens || usage.output_tokens)) {
+    const newIn = Math.max(0, (usage.input_tokens || 0) - (usage.cached_input_tokens || 0));
     const pct = usage.input_tokens > 0 && usage.cached_input_tokens > 0
-      ? ` · ${Math.round((usage.cached_input_tokens * 100) / usage.input_tokens)}% cached`
+      ? ` · ${Math.round((usage.cached_input_tokens * 100) / usage.input_tokens)}% cached (${fmtTokens(newIn)} new)`
       : "";
-    tags.push(`${fmtTokens(usage.input_tokens + usage.output_tokens)} tok${pct}`);
+    tagHtmls.push(`<span class="mtag">${escHtml(`${fmtTokens(usage.input_tokens + usage.output_tokens)} tok${pct}`)}</span>`);
+  }
+  const threadId = parsed.thread_id || run.thread_id || run.resumed_from || "";
+  if (threadId) {
+    tagHtmls.push(`<button class="mtag conv-jump" style="border:0;" data-copy-text="${escHtml(threadId)}" title="点击复制 thread_id（用于 --resume 精确续写）: ${escHtml(threadId)}">thread ${escHtml(threadId.slice(0, 8))}</button>`);
   }
 
   parts.push(`
@@ -1994,7 +2000,7 @@ function renderConversation() {
       </div>
       <b class="goal-title">${escHtml(run.task_name)}</b>
       ${snippet ? `<p class="goal-desc">${escHtml(snippet)}</p>` : ""}
-      ${tags.length ? `<div class="goal-meta">${tags.map((t) => `<span class="mtag">${escHtml(t)}</span>`).join("")}</div>` : ""}
+      ${tagHtmls.length ? `<div class="goal-meta">${tagHtmls.join("")}</div>` : ""}
     </section>`);
 
   if (todos.length) {
@@ -2132,6 +2138,7 @@ function renderRunsTab() {
       }
     }
     if (r.repo_name) tags.push(`<span class="mtag">${escHtml(r.repo_name)}</span>`);
+    if (r.resume_last || r.resumed_from) tags.push('<span class="mtag conv-tag">resumed</span>');
     if (r.model) tags.push(`<span class="mtag">${escHtml(r.model)}</span>`);
     if (r.effort) tags.push(`<span class="mtag">${escHtml(r.effort)}</span>`);
     if (r.tier) tags.push(`<span class="mtag">${escHtml(r.tier)}</span>`);
@@ -2595,6 +2602,13 @@ contentEl.addEventListener("click", async (e) => {
     if (state.expandedCmds.has(cid)) state.expandedCmds.delete(cid);
     else state.expandedCmds.add(cid);
     renderCurrentTab(true);
+    return;
+  }
+
+  const copyTextBtn = e.target.closest("[data-copy-text]");
+  if (copyTextBtn) {
+    e.stopPropagation();
+    copyText(copyTextBtn.dataset.copyText || "", copyTextBtn);
     return;
   }
 

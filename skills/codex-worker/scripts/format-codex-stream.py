@@ -421,11 +421,18 @@ class CodexStreamFormatter:
         out_tok = self.usage.get("output_tokens", 0)
         reason_tok = self.usage.get("reasoning_output_tokens", 0)
         if inp or out_tok:
-            cache_pct = f" ({int(cached * 100 / inp)}% cached)" if inp > 0 and cached > 0 else ""
+            if inp > 0 and cached > 0:
+                new_in = max(0, inp - cached)
+                cache_pct = f" ({int(cached * 100 / inp)}% cached, {fmt_tokens(new_in)} new)"
+            else:
+                cache_pct = ""
             tok_line = f"Tokens : {fmt_tokens(inp)} in{cache_pct} · {fmt_tokens(out_tok)} out"
             if reason_tok:
                 tok_line += f" (reasoning {fmt_tokens(reason_tok)})"
             lines.append(tok_line)
+
+        if self.thread_id:
+            lines.append(f"Thread : {self.thread_id}")
 
         if self.touched_files:
             lines.append("Files  :")
@@ -450,6 +457,7 @@ def main() -> int:
     parser.add_argument("--tier", default="(default)")
     parser.add_argument("--sandbox", default="workspace-write")
     parser.add_argument("--resume-last", action="store_true")
+    parser.add_argument("--resume-session", default="")
     args = parser.parse_args()
 
     raw_fh = None
@@ -465,7 +473,7 @@ def main() -> int:
         effort=args.effort,
         tier=args.tier,
         sandbox=args.sandbox,
-        resume_last=args.resume_last,
+        resume_last=bool(args.resume_last or args.resume_session),
     )
 
     try:

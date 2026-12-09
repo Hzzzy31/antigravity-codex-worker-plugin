@@ -9,6 +9,7 @@
   ```
 
 ## 2. Root-Cause Hypothesis & Scope
+<!-- Cite exact relative paths, symbol names, and line ranges — do NOT paste large source files here. -->
 - **Suspected Location(s)**:
   - `path/to/file` (around function/lines ...)
 - **Strict Constraints**:

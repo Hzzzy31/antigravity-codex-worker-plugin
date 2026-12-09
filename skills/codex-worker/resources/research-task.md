@@ -6,6 +6,7 @@
 2. ...
 
 ## 2. Target Directories / Files
+<!-- Cite exact paths/symbols to inspect rather than pasting existing source files. -->
 - Focus investigation on: `path/to/module`
 - **Mode**: Read-only (`--sandbox read-only`). Do NOT modify any files.
 

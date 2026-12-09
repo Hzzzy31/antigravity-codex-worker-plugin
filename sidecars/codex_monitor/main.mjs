@@ -495,6 +495,8 @@ function loadRuns(extraWorkDirs = []) {
       sandbox: r.sandbox || '',
       conversation_id: r.conversation_id || '',
       resume_last: Boolean(r.resume_last),
+      resumed_from: r.resumed_from || '',
+      thread_id: r.thread_id || '',
       started_at: started,
       ended_at: ended,
       elapsed_sec: Math.round(elapsed * 10) / 10,

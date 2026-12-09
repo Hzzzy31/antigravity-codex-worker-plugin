@@ -27,6 +27,9 @@ param(
 
     [switch]$ResumeLast,
 
+    [Alias("Resume")]
+    [string]$ResumeSession = "",
+
     [switch]$SkipGitCheck,
 
     [switch]$RawOutput,
@@ -35,6 +38,11 @@ param(
 )
 
 $ErrorActionPreference = "Stop"
+
+if ($ResumeLast -and $ResumeSession) {
+    Write-Error "[CODEX-WORKER] Cannot combine -ResumeLast and -ResumeSession <thread-id>."
+    exit 2
+}
 
 # Ensure clean UTF-8 (no BOM) for both stdin piping to native binaries and console output
 $utf8NoBom = [System.Text.UTF8Encoding]::new($false)
@@ -149,6 +157,7 @@ if ($pythonExe -and (Test-Path -LiteralPath $registryHelper -PathType Leaf)) {
         "--pid", "$PID"
     )
     if ($ResumeLast) { $regArgs += "--resume-last" }
+    elseif ($ResumeSession) { $regArgs += @("--resumed-from", $ResumeSession) }
     try {
         & $pythonExe @regArgs | Out-Null
         if ($LASTEXITCODE -eq 0) { $registered = $true }
@@ -158,6 +167,7 @@ if ($pythonExe -and (Test-Path -LiteralPath $registryHelper -PathType Leaf)) {
 # 5. Build codex exec argument list
 $codexArgs = @("exec", "--cd", $WorkDir, "--sandbox", $Sandbox, "--color", "never")
 if ($ResumeLast) { $codexArgs += @("resume", "--last") }
+elseif ($ResumeSession) { $codexArgs += "resume" }
 if ($useFormatter) { $codexArgs += "--json" }
 if ($SkipGitCheck) { $codexArgs += "--skip-git-repo-check" }
 if ($Model -ne "") { $codexArgs += @("--model", $Model) }
@@ -167,7 +177,11 @@ if ($ServiceTier -ne "") { $codexArgs += @("-c", "service_tier=`"$ServiceTier`""
 foreach ($img in $Image) {
     if ($img) { $codexArgs += @("--image", ([System.IO.Path]::GetFullPath($img))) }
 }
-$codexArgs += @("--output-last-message", $SummaryFile, "-")
+$codexArgs += @("--output-last-message", $SummaryFile)
+if ($ResumeSession) { $codexArgs += $ResumeSession }
+$codexArgs += "-"
+
+$resumeLabel = if ($ResumeLast) { "last" } elseif ($ResumeSession) { $ResumeSession } else { "fresh" }
 
 $specContent = Get-Content -LiteralPath $SpecFile -Raw -Encoding UTF8
 if ([string]::IsNullOrWhiteSpace($specContent)) {
@@ -185,7 +199,7 @@ if ($Lang -and $Lang -notin @("none", "off")) {
 
 Write-Host "[CODEX-WORKER] Binary  : $codexExe"
 Write-Host "[CODEX-WORKER] WorkDir : $WorkDir"
-Write-Host "[CODEX-WORKER] Config  : sandbox=$Sandbox | resume=$ResumeLast | model=$(if ($Model) { $Model } else { '(default)' }) | effort=$(if ($ReasoningEffort) { $ReasoningEffort } else { '(default)' }) | tier=$(if ($ServiceTier) { $ServiceTier } else { '(default)' }) | summary=$(if ($ReasoningSummary) { $ReasoningSummary } else { '(default)' }) | lang=$(if ($Lang) { $Lang } else { 'auto' })"
+Write-Host "[CODEX-WORKER] Config  : sandbox=$Sandbox | resume=$resumeLabel | model=$(if ($Model) { $Model } else { '(default)' }) | effort=$(if ($ReasoningEffort) { $ReasoningEffort } else { '(default)' }) | tier=$(if ($ServiceTier) { $ServiceTier } else { '(default)' }) | summary=$(if ($ReasoningSummary) { $ReasoningSummary } else { '(default)' }) | lang=$(if ($Lang) { $Lang } else { 'auto' })"
 Write-Host "[CODEX-WORKER] Spec    : $SpecFile"
 Write-Host "[CODEX-WORKER] Summary : $SummaryFile"
 if ($useFormatter) { Write-Host "[CODEX-WORKER] RawLog  : $EventsFile" }
@@ -206,6 +220,7 @@ try {
             "--sandbox", $Sandbox
         )
         if ($ResumeLast) { $fmtArgs += "--resume-last" }
+        elseif ($ResumeSession) { $fmtArgs += @("--resume-session", $ResumeSession) }
         $specContent | & $codexExe @codexArgs 2>&1 | & $pythonExe @fmtArgs
         $exitCode = $LASTEXITCODE
     } else {
@@ -218,7 +233,7 @@ finally {
     Pop-Location
     if ($registered) {
         try {
-            & $pythonExe $registryHelper finish --registry $registryPath --run-id $runId --exit-code "$exitCode" | Out-Null
+            & $pythonExe $registryHelper finish --registry $registryPath --run-id $runId --events-file $EventsFile --exit-code "$exitCode" | Out-Null
         } catch {}
     }
 }

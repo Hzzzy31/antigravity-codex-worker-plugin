@@ -19,6 +19,9 @@
   - Runs `codex exec --json` piped through a zero-dependency Python formatter that collapses huge multi-line inline scripts into 1-line summaries while archiving the full raw JSONL stream to `.codex-tasks/<task-id>-events.jsonl`.
 - **Flexible Per-Task & Env Overrides（灵活的模型、思考强度、速度与语言控制）**：
   - Respects your `~/.codex/config.toml` by default, with per-run flags or environment variables for model, reasoning effort, speed tier (`fast` / `priority` / `ultrafast` / `default`), reasoning summary, and response language.
+- **Prompt Cache & Thread Continuity（缓存优先与精确续写）**：
+  - Automatically records each run's Codex `thread_id` in `runs.json` and surfaces a 1-click copyable `thread` pill + cache hit breakdown (`% cached, X new`) in Codex Monitor and terminal summaries.
+  - Supports exact session continuation via `--resume <thread-id>` (`-ResumeSession` on Windows) paired with a delta-only `followup-task.md` template — safe across parallel tasks and even upgrades `read-only` research threads directly to `workspace-write` implementation without re-reading the codebase.
 - **Clean Git Hygiene**：Automatically adds `.codex-tasks/` to local `.git/info/exclude` without touching your tracked `.gitignore`.
 
 ---
@@ -111,7 +114,8 @@ codex-worker/
     └── resources/
         ├── implementation-task.md
         ├── bugfix-task.md
-        └── research-task.md
+        ├── research-task.md
+        └── followup-task.md            # Delta-only continuation / rework template for --resume
 ```
 
 ---

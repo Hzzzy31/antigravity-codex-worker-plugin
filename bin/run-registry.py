@@ -40,6 +40,30 @@ def _save_atomic(path: str, runs: list[dict[str, Any]]) -> None:
     os.replace(tmp, path)
 
 
+def extract_thread_id(events_file: str) -> str:
+    if not events_file or not os.path.isfile(events_file):
+        return ""
+    try:
+        with open(events_file, "r", encoding="utf-8", errors="replace") as f:
+            for idx, line in enumerate(f):
+                if idx > 40:
+                    break
+                s = line.strip()
+                if not s.startswith("{") or "thread.started" not in s:
+                    continue
+                try:
+                    ev = json.loads(s)
+                except json.JSONDecodeError:
+                    continue
+                if isinstance(ev, dict) and ev.get("type") == "thread.started":
+                    tid = str(ev.get("thread_id") or "").strip()
+                    if tid:
+                        return tid
+    except OSError:
+        pass
+    return ""
+
+
 def update_registry(path: str, run_id: str, patch: dict[str, Any]) -> None:
     os.makedirs(os.path.dirname(os.path.abspath(path)), exist_ok=True)
     lock_path = path + ".lock"
@@ -83,12 +107,15 @@ def main() -> int:
     p.add_argument("--sandbox", default="")
     p.add_argument("--conversation-id", default="")
     p.add_argument("--resume-last", action="store_true")
+    p.add_argument("--resumed-from", default="")
+    p.add_argument("--thread-id", default="")
     p.add_argument("--pid", type=int, default=0)
     p.add_argument("--exit-code", type=int, default=0)
     args = p.parse_args()
 
     now = time.time()
     if args.action == "start":
+        resumed_from = (args.resumed_from or "").strip()
         update_registry(
             args.registry,
             args.run_id,
@@ -103,7 +130,9 @@ def main() -> int:
                 "tier": args.tier,
                 "sandbox": args.sandbox,
                 "conversation_id": args.conversation_id,
-                "resume_last": bool(args.resume_last),
+                "resume_last": bool(args.resume_last or resumed_from),
+                "resumed_from": resumed_from,
+                "thread_id": (args.thread_id or resumed_from or "").strip(),
                 "pid": args.pid,
                 "status": "running",
                 "started_at": now,
@@ -113,15 +142,15 @@ def main() -> int:
         )
     else:
         status = "completed" if args.exit_code == 0 else "failed"
-        update_registry(
-            args.registry,
-            args.run_id,
-            {
-                "status": status,
-                "ended_at": now,
-                "exit_code": args.exit_code,
-            },
-        )
+        tid = (args.thread_id or "").strip() or extract_thread_id(args.events_file)
+        patch: dict[str, Any] = {
+            "status": status,
+            "ended_at": now,
+            "exit_code": args.exit_code,
+        }
+        if tid:
+            patch["thread_id"] = tid
+        update_registry(args.registry, args.run_id, patch)
     return 0
 
 

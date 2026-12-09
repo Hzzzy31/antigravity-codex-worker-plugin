@@ -495,6 +495,8 @@ class MonitorStore:
                     "sandbox": r.get("sandbox") or "",
                     "conversation_id": r.get("conversation_id") or "",
                     "resume_last": bool(r.get("resume_last")),
+                    "resumed_from": r.get("resumed_from") or "",
+                    "thread_id": r.get("thread_id") or "",
                     "started_at": started,
                     "ended_at": ended,
                     "elapsed_sec": round(elapsed, 1),
